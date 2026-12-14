@@ -15,6 +15,7 @@
     <string name="status_disconnected">Not connected</string>
     <string name="status_failed">Connection failed: %1$s</string>
     <string name="connection_hint">At home the board answers on the home network (APSTA). In the field join its Wi-Fi: T3S3-ADSB.</string>
+    <string name="connection_permission_needed">Android 17+ blocks local network access until it is allowed. Grant the permission when prompted — without it the receiver is unreachable.</string>
     <string name="connection_host_saved">Address saved</string>
 
     <!-- Traffic screen -->

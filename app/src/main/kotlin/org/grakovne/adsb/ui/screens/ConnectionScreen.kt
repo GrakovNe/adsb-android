@@ -1,5 +1,7 @@
 package org.grakovne.adsb.ui.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,12 +24,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import org.grakovne.adsb.R
 import org.grakovne.adsb.channel.receiver.ConnectionState
+import org.grakovne.adsb.common.LocalNetworkAccess
 import org.grakovne.adsb.ui.components.ConnectionChip
 import org.grakovne.adsb.viewmodel.ConnectionViewModel
 
@@ -38,6 +42,7 @@ fun ConnectionScreen(viewModel: ConnectionViewModel) {
   val savedPort by viewModel.savedPort.collectAsState()
   val autoConnect by viewModel.autoConnect.collectAsState()
   val connectionState by viewModel.connectionState.collectAsState()
+  val context = LocalContext.current
 
   var host by remember(savedHost) { mutableStateOf(savedHost) }
   var port by remember(savedPort) { mutableStateOf(savedPort.toString()) }
@@ -45,6 +50,14 @@ fun ConnectionScreen(viewModel: ConnectionViewModel) {
   val portInt = port.toIntOrNull()
   val canConnect = host.isNotBlank() && portInt != null && portInt in 1..65535
   val isConnected = connectionState is ConnectionState.Connected
+  val lanPermissionGranted = LocalNetworkAccess.isGranted(context)
+
+  // On Android 17+ the socket stays blocked until ACCESS_LOCAL_NETWORK is granted,
+  // so the connect button asks for it first and retries the connect after.
+  val permissionLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+      if (granted && canConnect) viewModel.connect(host, portInt!!)
+    }
 
   Column(
     modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -99,12 +112,27 @@ fun ConnectionScreen(viewModel: ConnectionViewModel) {
       }
     } else {
       Button(
-        onClick = { if (canConnect) viewModel.connect(host, portInt!!) },
+        onClick = {
+          if (!canConnect) return@Button
+          if (LocalNetworkAccess.isGranted(context)) {
+            viewModel.connect(host, portInt!!)
+          } else {
+            permissionLauncher.launch(LocalNetworkAccess.permission)
+          }
+        },
         enabled = canConnect,
         modifier = Modifier.fillMaxWidth(),
       ) {
         Text(stringResource(R.string.connection_connect))
       }
+    }
+
+    if (!lanPermissionGranted) {
+      Text(
+        text = stringResource(R.string.connection_permission_needed),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
+      )
     }
 
     Text(

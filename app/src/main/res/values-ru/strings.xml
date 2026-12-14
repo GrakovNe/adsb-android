@@ -15,6 +15,7 @@
     <string name="status_disconnected">Нет соединения</string>
     <string name="status_failed">Не удалось подключиться: %1$s</string>
     <string name="connection_hint">Дома плата отвечает в домашней сети (APSTA). В поле подключись к её Wi-Fi: T3S3-ADSB.</string>
+    <string name="connection_permission_needed">Android 17+ блокирует локальную сеть, пока не разрешишь. Разреши пермишн при запросе — без него приёмник недоступен.</string>
     <string name="connection_host_saved">Адрес сохранён</string>
 
     <!-- Traffic screen -->

@@ -40,7 +40,8 @@ class AppGraph(private val context: Context) {
 
   fun onCreate() {
     scope.launch { feedTraffic() }
-    scope.launch { autoConnect() }
+    // The connection itself is triggered by AppActivity once ACCESS_LOCAL_NETWORK
+    // (Android 17+) is granted; see startConnection().
   }
 
   fun onDestroy() {
@@ -59,8 +60,13 @@ class AppGraph(private val context: Context) {
     }
   }
 
-  /** Re-open the receiver on launch when the user has not disconnected manually. */
+  /** Connect on launch when auto-connect is on and LAN access is permitted. */
+  fun startConnection() {
+    scope.launch { autoConnect() }
+  }
+
   private suspend fun autoConnect() {
+    if (!LocalNetworkAccess.isGranted(context)) return
     if (!preferences.autoConnectFlow.first()) return
     val host = preferences.hostFlow.first()
     val port = preferences.portFlow.first()
