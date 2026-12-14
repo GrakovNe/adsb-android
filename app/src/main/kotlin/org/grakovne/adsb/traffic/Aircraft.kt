@@ -1,0 +1,75 @@
+package org.grakovne.adsb.traffic
+
+import kotlinx.coroutines.flow.StateFlow
+import org.grakovne.adsb.channel.receiver.SxLogRecord
+
+data class LatLon(val lat: Double, val lon: Double, val capturedAtMs: Long)
+
+data class AltPoint(val capturedAtMs: Long, val ft: Long, val typeCode: Long)
+
+/** One row of the per-aircraft frame table. */
+data class FrameView(
+  val capturedAtMs: Long,
+  val typeCode: Long,
+  val summary: String,
+  val word: String,
+)
+
+/** Everything the app knows about one ICAO address, merged from all frames seen. */
+data class Aircraft(
+  val icao: String,
+  val callsign: String? = null,
+  val firstSeenMs: Long = 0,
+  val lastSeenMs: Long = 0,
+  val frameCount: Int = 0,
+  val uniqueWords: Int = 0,
+  val altitudes: List<AltPoint> = emptyList(),
+  val heading: Double? = null,
+  val airspeed: Long? = null,
+  val speedType: String? = null,
+  val verticalSpeed: Long? = null,
+  val vsSource: String? = null,
+  val groundSpeed: Long? = null,
+  val track: Double? = null,
+  val squawk: String? = null,
+  val emergency: Long? = null,
+  val apAltitude: Long? = null,
+  val qnh: Double? = null,
+  val apHeading: Double? = null,
+  val position: LatLon? = null,
+  val tcCounts: Map<Long, Int> = emptyMap(),
+  val recentFrames: List<FrameView> = emptyList(),
+) {
+  val altitudeRange: Pair<Long, Long>?
+    get() = altitudes.map { it.ft }.let { if (it.isEmpty()) null else it.min() to it.max() }
+
+  /** Altitude trend from the last two altitude points: +1 climb, -1 descent. */
+  val altitudeTrend: Int
+    get() =
+      if (altitudes.size < 2) 0 else {
+        val a = altitudes.last().ft
+        val b = altitudes[altitudes.size - 2].ft
+        if (a > b) 1 else if (a < b) -1 else 0
+      }
+}
+
+data class TrafficSnapshot(
+  val aircraft: List<Aircraft> = emptyList(),
+  val packetRecords: Int = 0,
+  val noiseRecords: Int = 0,
+  val newSinceLastDump: Int = 0,
+  val lastDumpAtMs: Long? = null,
+)
+
+/** Merges decoded journal records into per-aircraft state and publishes snapshots. */
+interface TrafficStore {
+  val snapshot: StateFlow<TrafficSnapshot>
+
+  /** Returns true when the record was new (not seen in an earlier dump). */
+  fun ingest(record: SxLogRecord, raw: String, receivedAtMs: Long): Boolean
+
+  /** Called when the board finishes a journal dump (SXEND), resets the "new" counter. */
+  fun noteDumpEnd()
+
+  fun aircraft(icao: String): Aircraft?
+}
