@@ -12,8 +12,8 @@ import org.grakovne.adsb.channel.receiver.ReceiverChannel
 import org.grakovne.adsb.channel.receiver.ReceiverPreferences
 import org.grakovne.adsb.channel.receiver.SxStatus
 import org.grakovne.adsb.common.ColorScheme
+import org.grakovne.adsb.traffic.TrafficRepository
 import org.grakovne.adsb.traffic.TrafficSnapshot
-import org.grakovne.adsb.traffic.TrafficStore
 import javax.inject.Inject
 
 /** Drives the connection screen: saved host/port and the live connection state. */
@@ -79,16 +79,14 @@ class SettingsViewModel
 class TrafficViewModel
   @Inject
   constructor(
-    private val trafficStore: TrafficStore,
+    private val repository: TrafficRepository,
     private val channel: ReceiverChannel,
   ) : ViewModel() {
-    val snapshot: StateFlow<TrafficSnapshot> = trafficStore.snapshot
+    val snapshot: StateFlow<TrafficSnapshot> = repository.traffic
 
     val stats: StateFlow<ChannelStats> = channel.stats
 
     val connectionState: StateFlow<ConnectionState> = channel.state
-
-    fun aircraft(icao: String) = trafficStore.aircraft(icao)
 
     fun refresh() = channel.requestRefresh()
   }
@@ -99,11 +97,11 @@ class StatusViewModel
   @Inject
   constructor(
     private val channel: ReceiverChannel,
-    private val trafficStore: TrafficStore,
+    private val repository: TrafficRepository,
   ) : ViewModel() {
     val lastStatus: StateFlow<SxStatus?> = channel.lastStatus
 
-    val snapshot: StateFlow<TrafficSnapshot> = trafficStore.snapshot
+    val snapshot: StateFlow<TrafficSnapshot> = repository.traffic
 
     val stats: StateFlow<ChannelStats> = channel.stats
 

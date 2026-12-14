@@ -1,0 +1,36 @@
+package org.grakovne.adsb.persistence
+
+import androidx.room.Database
+import androidx.room.RoomDatabase
+import org.grakovne.adsb.persistence.dao.AircraftDao
+import org.grakovne.adsb.persistence.dao.FrameDao
+import org.grakovne.adsb.persistence.dao.PositionDao
+import org.grakovne.adsb.persistence.dao.SubscriptionDao
+import org.grakovne.adsb.persistence.entity.AircraftEntity
+import org.grakovne.adsb.persistence.entity.FrameEntity
+import org.grakovne.adsb.persistence.entity.PositionEntity
+import org.grakovne.adsb.persistence.entity.SubscriptionEntity
+
+@Database(
+  entities = [
+    AircraftEntity::class,
+    FrameEntity::class,
+    PositionEntity::class,
+    SubscriptionEntity::class,
+  ],
+  version = 1,
+  exportSchema = true,
+)
+abstract class AdsbDatabase : RoomDatabase() {
+  abstract fun aircraftDao(): AircraftDao
+
+  abstract fun frameDao(): FrameDao
+
+  abstract fun positionDao(): PositionDao
+
+  abstract fun subscriptionDao(): SubscriptionDao
+
+  companion object {
+    const val NAME = "adsb.db"
+  }
+}

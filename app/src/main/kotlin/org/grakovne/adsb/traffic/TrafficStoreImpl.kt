@@ -177,6 +177,48 @@ class TrafficStoreImpl
       publish(lastDumpAtMs!!)
     }
 
+    override fun seed(
+      restored: List<Aircraft>,
+      knownWords: Map<String, Set<String>>,
+    ) {
+      for (ac in restored) {
+        val existing = aircraftByIcao[ac.icao]
+        if (existing != null && existing.lastSeenMs >= ac.lastSeenMs) continue
+        val m =
+          MutableAircraft(ac.icao).apply {
+            callsign = ac.callsign
+            firstSeenMs = ac.firstSeenMs
+            lastSeenMs = ac.lastSeenMs
+            frameCount = ac.frameCount
+            heading = ac.heading
+            airspeed = ac.airspeed
+            speedType = ac.speedType
+            verticalSpeed = ac.verticalSpeed
+            vsSource = ac.vsSource
+            groundSpeed = ac.groundSpeed
+            track = ac.track
+            squawk = ac.squawk
+            emergency = ac.emergency
+            apAltitude = ac.apAltitude
+            qnh = ac.qnh
+            apHeading = ac.apHeading
+            position = ac.position
+            uniqueWords.addAll(knownWords[ac.icao].orEmpty())
+          }
+        aircraftByIcao[ac.icao] = m
+      }
+      publish(System.currentTimeMillis())
+    }
+
+    override fun reset() {
+      aircraftByIcao.clear()
+      seenHashes.clear()
+      packetRecords = 0
+      noiseRecords = 0
+      newInBatch = 0
+      publish(System.currentTimeMillis())
+    }
+
     override fun aircraft(icao: String): Aircraft? = _snapshot.value.aircraft.firstOrNull { it.icao == icao.uppercase() }
 
     private fun publish(atMs: Long?) {
@@ -222,51 +264,7 @@ class TrafficStoreImpl
         recentFrames = recentFrames.toList(),
       )
 
-    private fun summarize(frame: Df17.Frame): String =
-      buildString {
-        when (frame.typeCode) {
-          1L, 2L, 3L, 4L -> {
-            append(frame.callsign ?: "?")
-          }
-
-          0L, 9L, 10L, 11L, 12L, 13L, 14L, 15L, 16L, 17L, 18L -> {
-            frame.altitudeFt?.let { append("ALT $it ft") } ?: append("ALT —")
-          }
-
-          19L -> {
-            frame.velocity?.let { v ->
-              v.heading?.let { append("HDG %.1f° ".format(it)) }
-              v.speed?.let { append("$it ${v.speedType ?: ""} ".trim()) }
-              v.vs?.let { append("VS ${if (it > 0) "+" else ""}$it") }
-            }
-          }
-
-          20L, 21L, 22L -> {
-            frame.altitudeM?.let { append("GNSS $it m") }
-          }
-
-          28L -> {
-            frame.status?.let { s ->
-              if (s.subtype == 1L) append("squawk ${s.squawk}") else append("TC28 st${s.subtype}")
-            }
-          }
-
-          29L -> {
-            frame.target?.let { t ->
-              t.selAltFt?.let { append("AP $it ft ") }
-              t.qnhMbar?.let { append("QNH $it") }
-            }
-          }
-
-          31L -> {
-            frame.op?.let { append("v${it.version} SIL${it.sil} NACp${it.nacp}") }
-          }
-
-          else -> {
-            append("TC${frame.typeCode}")
-          }
-        }
-      }
+    private fun summarize(frame: Df17.Frame): String = summarizeFrame(frame)
 
     private fun fnv1a(s: String): Long {
       var hash = 0xcbf29ce48422232UL

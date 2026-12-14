@@ -47,6 +47,10 @@ data class Aircraft(
   val position: LatLon? = null,
   val tcCounts: Map<Long, Int> = emptyMap(),
   val recentFrames: List<FrameView> = emptyList(),
+  /** True when the user watches this flight; merged in from the subscription table. */
+  val watched: Boolean = false,
+  /** Phone-clock estimate of [lastSeenMs]; 0 until the board clock is anchored. */
+  val lastSeenWallMs: Long = 0,
 ) {
   val altitudeRange: Pair<Long, Long>?
     get() = altitudes.map { it.ft }.let { if (it.isEmpty()) null else it.min() to it.max() }
@@ -97,6 +101,20 @@ interface TrafficStore {
 
   /** Called when the board finishes a journal dump (SXEND), resets the "new" counter. */
   fun noteDumpEnd()
+
+  /**
+   * Restores aircraft persisted by an earlier session, merged by ICAO: a row the
+   * fold already knows about at least as recently is left untouched. [knownWords]
+   * carries the distinct DF17 words per ICAO so the unique-word counters survive
+   * the restart too.
+   */
+  fun seed(
+    restored: List<Aircraft>,
+    knownWords: Map<String, Set<String>> = emptyMap(),
+  )
+
+  /** Drops all folded state (the "clear traffic" action); subscriptions live elsewhere. */
+  fun reset()
 
   fun aircraft(icao: String): Aircraft?
 }

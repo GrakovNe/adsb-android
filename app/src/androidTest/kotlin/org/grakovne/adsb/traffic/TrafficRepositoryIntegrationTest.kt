@@ -1,0 +1,265 @@
+package org.grakovne.adsb.traffic
+
+import androidx.room.Room
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
+import org.grakovne.adsb.channel.receiver.SxEvent
+import org.grakovne.adsb.channel.receiver.SxLogRecord
+import org.grakovne.adsb.persistence.AdsbDatabase
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * The full ingest path on a real database: channel events in, rows out, replays
+ * deduped, restarts seeded, watch hits fired. Uses the book's CPR pair
+ * (8D40621D… even/odd near Amsterdam) so position resolution is exercised too.
+ */
+@RunWith(AndroidJUnit4::class)
+class TrafficRepositoryIntegrationTest {
+  private val json = Json { ignoreUnknownKeys = true }
+
+  private lateinit var db: AdsbDatabase
+  private lateinit var scope: CoroutineScope
+  private lateinit var repo: TrafficRepository
+
+  // The book's TC11 pair: even frame at capture 1000, odd frame 1120 ms later.
+  private val evenWord = "8D40621D58C382D690C8AC2863A7"
+  private val oddWord = "8D40621D58C386435CC412692AD6"
+
+  private fun recordJson(
+    block: Long,
+    captureMs: Long,
+    df17: String?,
+  ): String =
+    buildString {
+      append("""{"boot":"e259ca91","block":$block,"uptime_ms":$captureMs,"capture_ms":[$captureMs,$captureMs]""")
+      if (df17 != null) append(""","df17":"$df17"""")
+      append("}")
+    }
+
+  private fun observation(
+    block: Long,
+    captureMs: Long,
+    df17: String?,
+    boardNow: Long? = null,
+  ): SxEvent.Observation {
+    val payload = recordJson(block, captureMs, df17)
+    val record = json.decodeFromString<SxLogRecord>(payload)
+    return SxEvent.Observation(record, "SXOBS $captureMs $payload", boardNow, System.currentTimeMillis())
+  }
+
+  @Before
+  fun setUp() {
+    db =
+      Room
+        .inMemoryDatabaseBuilder(
+          InstrumentationRegistry.getInstrumentation().targetContext,
+          AdsbDatabase::class.java,
+        ).allowMainThreadQueries()
+        .build()
+    scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    repo = TrafficRepository(scope, db, TrafficStoreImpl(), BoardClock())
+    repo.onCreate()
+  }
+
+  @After
+  fun tearDown() {
+    runBlocking {
+      repo.onDestroy()
+      scope.cancel()
+      db.close()
+    }
+  }
+
+  private suspend fun awaitPersisted(
+    timeoutMs: Long = 5_000,
+    check: suspend () -> Boolean,
+  ) {
+    withTimeout(timeoutMs) {
+      while (!check()) delay(10)
+    }
+  }
+
+  private suspend fun ingestPair() {
+    repo.ingestEvent(observation(block = 1, captureMs = 1000, df17 = evenWord, boardNow = 5000))
+    repo.ingestEvent(observation(block = 2, captureMs = 2120, df17 = oddWord, boardNow = 5000))
+  }
+
+  @Test
+  fun packetPairPersistsFramesAircraftAndResolvedPosition() =
+    runBlocking {
+      ingestPair()
+
+      awaitPersisted { db.frameDao().count() == 2 }
+      awaitPersisted { db.aircraftDao().get("40621D") != null }
+
+      val aircraft = db.aircraftDao().get("40621D")!!
+      assertEquals(2, aircraft.frameCount)
+      assertEquals(2, aircraft.uniqueWords)
+      assertEquals(38000L, aircraft.altitudeFt)
+      assertNotNull(aircraft.lat) // CPR pair resolved to the book position
+
+      // The wall estimate comes from the board-now anchor on the SXOBS prefix.
+      assertTrue(aircraft.lastSeenWallMs > 0)
+
+      awaitPersisted { db.positionDao().count() >= 1 }
+      val trail = db.positionDao().observeTrail("40621D", 10).first()
+      assertEquals(1, trail.size)
+      assertEquals(52.2572, trail[0].lat, 0.0001)
+      assertEquals(3.9194, trail[0].lon, 0.0001)
+    }
+
+  @Test
+  fun replayedJournalRecordsDoNotDuplicateAnything() =
+    runBlocking {
+      ingestPair()
+      awaitPersisted { db.frameDao().count() == 2 }
+
+      // The board replays its whole journal after a reconnect: same records again.
+      ingestPair()
+      delay(300)
+
+      assertEquals(2, db.frameDao().count())
+      assertEquals(2, db.aircraftDao().get("40621D")!!.frameCount)
+    }
+
+  @Test
+  fun noiseRecordsAreCountedButNeverPersisted() =
+    runBlocking {
+      val noise =
+        SxEvent.Observation(
+          record = json.decodeFromString("""{"boot":"e259ca91","block":9,"raw":"bdc0bcb9"}"""),
+          raw = "noise",
+          boardNowMs = 900,
+          receivedAtMs = System.currentTimeMillis(),
+        )
+      repo.ingestEvent(noise)
+      delay(300)
+
+      assertEquals(0, db.frameDao().count())
+      assertEquals(0, db.aircraftDao().count())
+      assertEquals(1, repo.traffic.value.noiseRecords)
+    }
+
+  @Test
+  fun watchHitsFireOnlyForWatchedAircraft() =
+    runBlocking {
+      val hits = mutableListOf<WatchHit>()
+      val job: Job =
+        scope.launch {
+          repo.watchHits.collect { hits.add(it) }
+        }
+      delay(100) // let the collector subscribe
+
+      repo.setWatched("40621D", null, watched = true)
+      awaitPersisted { db.subscriptionDao().get("40621D") != null }
+      delay(100) // let the watched-set flow catch up with the row
+
+      ingestPair()
+      awaitPersisted { hits.isNotEmpty() }
+
+      assertEquals("40621D", hits.first().icao)
+      assertTrue(hits.all { it.icao == "40621D" })
+
+      // Unwatched aircraft produce no hits.
+      hits.clear()
+      repo.setWatched("40621D", null, watched = false)
+      awaitPersisted { db.subscriptionDao().get("40621D") == null }
+      repo.ingestEvent(
+        observation(
+          block = 3,
+          captureMs = 3000,
+          df17 = "8D4840D6202CC371C32CE0576098",
+          boardNow = 5000,
+        ),
+      )
+      delay(300)
+      assertTrue(hits.isEmpty())
+      job.cancel()
+    }
+
+  @Test
+  fun restartSeedsTheFoldFromTheDatabase() =
+    runBlocking {
+      ingestPair()
+      awaitPersisted { db.aircraftDao().get("40621D") != null }
+
+      // A fresh process: new fold, new clock, same database.
+      val repo2 = TrafficRepository(scope, db, TrafficStoreImpl(), BoardClock())
+      repo2.onCreate()
+      repo2.awaitStartup()
+
+      val restored =
+        withTimeout(5_000) {
+          while (repo2.traffic.value.aircraft
+              .isEmpty()
+          ) {
+            delay(10)
+          }
+          repo2.traffic.value
+        }
+      val ac = restored.aircraft.first { it.icao == "40621D" }
+      assertEquals(2, ac.frameCount)
+      assertEquals(38000L, ac.altitudes.last().ft)
+      assertNotNull(ac.position)
+      repo2.onDestroy()
+    }
+
+  @Test
+  fun clearTrafficWipesObservedDataButKeepsTheWatchlist() =
+    runBlocking {
+      repo.setWatched("40621D", null, watched = true)
+      awaitPersisted { db.subscriptionDao().get("40621D") != null }
+      ingestPair()
+      awaitPersisted { db.frameDao().count() == 2 }
+
+      repo.clearTraffic()
+
+      assertEquals(0, db.frameDao().count())
+      assertEquals(0, db.aircraftDao().count())
+      assertEquals(0, db.positionDao().count())
+      assertNotNull(db.subscriptionDao().get("40621D"))
+      assertTrue(
+        repo.traffic.value.aircraft
+          .isEmpty(),
+      )
+    }
+
+  @Test
+  fun detailFlowExposesLiveStateAndStoredTrails() =
+    runBlocking {
+      ingestPair()
+      awaitPersisted { db.frameDao().count() == 2 && db.positionDao().count() == 1 }
+
+      val detail =
+        withTimeout(5_000) {
+          var result: AircraftDetail? = null
+          while (result == null || result.recentFrames.size < 2) {
+            repo.observeDetail("40621D").first().let { emitted -> result = emitted }
+            if (result == null || result.recentFrames.size < 2) delay(50)
+          }
+          result
+        }
+
+      assertNotNull(detail.live)
+      assertEquals("40621D", detail.live!!.icao)
+      assertEquals(2, detail.recentFrames.size)
+      assertEquals(1, detail.positionTrail.size)
+    }
+}

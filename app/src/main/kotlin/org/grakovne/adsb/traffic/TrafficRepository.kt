@@ -1,0 +1,489 @@
+package org.grakovne.adsb.traffic
+
+import androidx.room.withTransaction
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.grakovne.adsb.adsb.Df17
+import org.grakovne.adsb.channel.receiver.SxEvent
+import org.grakovne.adsb.channel.receiver.SxLogRecord
+import org.grakovne.adsb.common.AppScope
+import org.grakovne.adsb.common.RunningComponent
+import org.grakovne.adsb.persistence.AdsbDatabase
+import org.grakovne.adsb.persistence.dao.AircraftDao
+import org.grakovne.adsb.persistence.dao.FrameDao
+import org.grakovne.adsb.persistence.dao.FrameTotals
+import org.grakovne.adsb.persistence.dao.HourBucket
+import org.grakovne.adsb.persistence.dao.IcaoCount
+import org.grakovne.adsb.persistence.dao.PositionDao
+import org.grakovne.adsb.persistence.dao.SubscriptionDao
+import org.grakovne.adsb.persistence.dao.TypeCount
+import org.grakovne.adsb.persistence.entity.AircraftEntity
+import org.grakovne.adsb.persistence.entity.FrameEntity
+import org.grakovne.adsb.persistence.entity.PositionEntity
+import org.grakovne.adsb.persistence.entity.SubscriptionEntity
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** A frame arrived for a flight the user watches — the notification source. */
+data class WatchHit(
+  val icao: String,
+  val callsign: String?,
+  val altitudeFt: Long?,
+  val capturedMs: Long,
+  val wallMs: Long,
+)
+
+/** Everything the aircraft detail screen shows: live fold state plus stored trails. */
+data class AircraftDetail(
+  val live: Aircraft?,
+  val recentFrames: List<FrameEntity>,
+  val altitudeTrail: List<FrameEntity>,
+  val positionTrail: List<PositionEntity>,
+)
+
+/** Aggregated reception statistics for the stats screen. */
+data class StatsSnapshot(
+  val totals: FrameTotals,
+  val hourBuckets: List<HourBucket>,
+  val typeMix: List<TypeCount>,
+  val topAircraft: List<IcaoCount>,
+  val sessionPackets: Int,
+  val sessionNoise: Int,
+  val lastDumpAtMs: Long?,
+)
+
+/** Raw material for the JSON dump export. */
+data class ExportData(
+  val aircraft: List<AircraftEntity>,
+  val frames: List<FrameEntity>,
+  val positions: List<PositionEntity>,
+  val subscriptions: List<SubscriptionEntity>,
+)
+
+private class PersistItem(
+  val aircraft: Aircraft,
+  val wallMs: Long,
+  val frame: FrameEntity?,
+  val position: PositionEntity?,
+)
+
+/**
+ * The single writer between the receiver channel and the database.
+ *
+ * Concurrency model (one place to audit):
+ * - [ingestEvent] runs on the ingest collector only; the fold is touched there and
+ *   nowhere else, so fold state needs no locking.
+ * - Every database mutation happens inside [dbLock]: the batched persist loop,
+ *   pruning, seeding and clear-all serialize on it. The board journal is the durable
+ *   source of truth, so a lost persist batch is healed by the next dump backfill.
+ * - Dedupe is the frames table's `(boot, block)` unique key, checked before the fold
+ *   sees a record; the fold's in-memory hash set is only a same-session fast path.
+ * - Wall-clock estimates live in [wallByIcao], refreshed on every anchored record;
+ *   the list sorts by them so aircraft from different receiver boots interleave by
+ *   real time, not by two unrelated monotonic clocks.
+ */
+@Singleton
+class TrafficRepository
+  @Inject
+  constructor(
+    @AppScope private val scope: CoroutineScope,
+    private val database: AdsbDatabase,
+    private val fold: TrafficStoreImpl,
+    private val clock: BoardClock,
+  ) : RunningComponent {
+    private val aircraftDao: AircraftDao = database.aircraftDao()
+    private val frameDao: FrameDao = database.frameDao()
+    private val positionDao: PositionDao = database.positionDao()
+    private val subscriptionDao: SubscriptionDao = database.subscriptionDao()
+
+    private val dbLock = Mutex()
+    private val persistQueue = Channel<PersistItem>(PERSIST_QUEUE_CAPACITY)
+
+    private val latestBoardNow = MutableStateFlow<Long?>(null)
+    private val wallByIcao = MutableStateFlow<Map<String, Long>>(emptyMap())
+    private var dumpMaxCaptureMs = 0L
+
+    private val _watchHits = MutableSharedFlow<WatchHit>(extraBufferCapacity = 32)
+    val watchHits: SharedFlow<WatchHit> = _watchHits.asSharedFlow()
+
+    val watchlist: StateFlow<List<SubscriptionEntity>> =
+      subscriptionDao
+        .observeAll()
+        .stateIn(scope, SharingStarted.Eagerly, emptyList())
+
+    private val watchedIcaos: StateFlow<Set<String>> =
+      subscriptionDao
+        .observeIcaos()
+        .map { it.toSet() }
+        .stateIn(scope, SharingStarted.Eagerly, emptySet())
+
+    /** The traffic list: fold state plus watch flags, sorted by estimated wall time. */
+    val traffic: StateFlow<TrafficSnapshot> =
+      combine(fold.snapshot, latestBoardNow, watchedIcaos, wallByIcao) { snap, boardNow, watched, walls ->
+        snap.copy(
+          boardNowMs = boardNow ?: snap.boardNowMs,
+          aircraft =
+            snap.aircraft
+              .map { ac ->
+                ac.copy(
+                  watched = ac.icao in watched,
+                  lastSeenWallMs = walls[ac.icao] ?: ac.lastSeenWallMs,
+                )
+              }.sortedWith(
+                compareByDescending<Aircraft> { it.lastSeenWallMs }
+                  .thenByDescending { it.lastSeenMs },
+              ),
+        )
+      }.stateIn(scope, SharingStarted.Eagerly, fold.snapshot.value)
+
+    private var startupJob: Job? = null
+    private var persistJob: Job? = null
+    private var started = false
+
+    override fun onCreate() {
+      if (started) return
+      started = true
+      startupJob =
+        scope.launch {
+          seedFromDatabase()
+          prune()
+        }
+      persistJob =
+        scope.launch {
+          runCatching { persistLoop() }
+        }
+    }
+
+    override fun onDestroy() {
+      startupJob?.cancel()
+      persistJob?.cancel()
+      persistQueue.close()
+      started = false
+    }
+
+    /** The ingest collector waits on this so seeding always precedes live records. */
+    suspend fun awaitStartup() {
+      startupJob?.join()
+    }
+
+    // ------------------------------------------------------------- ingest
+
+    suspend fun ingestEvent(event: SxEvent) {
+      when (event) {
+        is SxEvent.Observation -> {
+          ingestObservation(event)
+        }
+
+        is SxEvent.Clock -> {
+          clock.note(event.clock.nowMs, event.clock.receivedAtMs)
+          latestBoardNow.value = event.clock.nowMs
+        }
+
+        is SxEvent.DumpEnd -> {
+          fold.noteDumpEnd()
+          anchorFromDump()
+        }
+
+        else -> {
+          Unit
+        }
+      }
+    }
+
+    private suspend fun ingestObservation(event: SxEvent.Observation) {
+      val record = event.record
+      event.boardNowMs?.let {
+        clock.note(it, event.receivedAtMs)
+        latestBoardNow.value = it
+      }
+      val captured = record.captureMsValue
+      if (captured != null && captured > dumpMaxCaptureMs) dumpMaxCaptureMs = captured
+
+      val word = record.df17
+      val boot = record.boot
+      val block = record.block
+
+      if (word != null && word.length == 28 && boot != null && block != null) {
+        ingestPacket(event, record, word, boot, block, captured)
+        return
+      }
+      // Noise, DF11-only or malformed: the fold counts it, the board journal keeps truth.
+      fold.ingest(record, event.raw, event.receivedAtMs)
+    }
+
+    private suspend fun ingestPacket(
+      event: SxEvent.Observation,
+      record: SxLogRecord,
+      word: String,
+      boot: String,
+      block: Long,
+      captured: Long?,
+    ) {
+      if (frameDao.exists(boot, block) > 0) return // journal replay of a stored frame
+      if (!fold.ingest(record, event.raw, event.receivedAtMs)) return
+
+      val frame = Df17.decode(word) ?: return
+      val ac = fold.aircraft(frame.icao) ?: return
+      val wall = clock.wallFor(captured) ?: 0L
+      if (wall > 0) wallByIcao.update { it + (frame.icao to wall) }
+
+      persistQueue.trySend(
+        PersistItem(
+          aircraft = ac,
+          wallMs = wall,
+          frame =
+            FrameEntity(
+              icao = frame.icao,
+              boot = boot,
+              block = block,
+              capturedMs = captured ?: 0L,
+              wallMs = wall,
+              typeCode = frame.typeCode,
+              word = word.lowercase(),
+              summary = summarizeFrame(frame),
+              altitudeFt = frame.altitudeFt,
+              gsKt = frame.velocity?.gs,
+              vsFpm = frame.velocity?.vs,
+            ),
+          position =
+            ac.position
+              ?.takeIf { captured != null && it.capturedAtMs == captured }
+              ?.let {
+                PositionEntity(icao = frame.icao, capturedMs = captured!!, wallMs = wall, lat = it.lat, lon = it.lon)
+              },
+        ),
+      )
+
+      if (watchedIcaos.value.contains(frame.icao)) {
+        _watchHits.tryEmit(
+          WatchHit(frame.icao, ac.callsign, frame.altitudeFt, captured ?: 0L, wall),
+        )
+      }
+    }
+
+    /** A dump replays the whole journal; its newest capture is a decent clock anchor. */
+    private fun anchorFromDump() {
+      if (clock.isAnchored || dumpMaxCaptureMs <= 0) return
+      clock.note(dumpMaxCaptureMs, System.currentTimeMillis())
+      latestBoardNow.value = dumpMaxCaptureMs
+    }
+
+    // ------------------------------------------------------------- persist
+
+    private suspend fun persistLoop() {
+      var persisted = 0
+      while (true) {
+        val batch = ArrayList<PersistItem>(MAX_BATCH)
+        batch.add(persistQueue.receive())
+        while (batch.size < MAX_BATCH) {
+          batch.add(persistQueue.tryReceive().getOrNull() ?: break)
+        }
+        dbLock.withLock {
+          database.withTransaction {
+            batch.mapNotNull { it.frame }.let { if (it.isNotEmpty()) frameDao.insertAll(it) }
+            batch.mapNotNull { it.position }.let { if (it.isNotEmpty()) positionDao.insertAll(it) }
+            batch.groupBy { it.aircraft.icao }.values.forEach { group ->
+              aircraftDao.upsert(group.last().toEntity())
+            }
+          }
+        }
+        persisted += batch.size
+        if (persisted >= PRUNE_EVERY) {
+          persisted = 0
+          prune()
+        }
+      }
+    }
+
+    // ------------------------------------------------------------- watchlist
+
+    suspend fun setWatched(
+      icao: String,
+      callsign: String?,
+      watched: Boolean,
+    ) {
+      if (watched) {
+        subscriptionDao.upsert(
+          SubscriptionEntity(icao = icao.uppercase(), callsign = callsign, addedAtWallMs = System.currentTimeMillis()),
+        )
+      } else {
+        subscriptionDao.delete(icao.uppercase())
+      }
+    }
+
+    // ------------------------------------------------------------- queries
+
+    fun observeDetail(icao: String): Flow<AircraftDetail> =
+      combine(
+        fold.snapshot.map { snap -> snap.aircraft.firstOrNull { it.icao == icao } },
+        frameDao.observeRecent(icao, 100),
+        frameDao.observeAltitudeTrail(icao, 500),
+        positionDao.observeTrail(icao, 300),
+      ) { live, recent, altitude, trail -> AircraftDetail(live, recent, altitude, trail) }
+
+    fun observeStats(): Flow<StatsSnapshot> =
+      combine(
+        frameDao.observeTotals(),
+        frameDao.observeHourBuckets(),
+        frameDao.observeTypeMix(),
+        frameDao.observeTopAircraft(),
+        fold.snapshot,
+      ) { totals, hours, mix, top, snap ->
+        StatsSnapshot(
+          totals = totals,
+          hourBuckets = hours,
+          typeMix = mix,
+          topAircraft = top,
+          sessionPackets = snap.packetRecords,
+          sessionNoise = snap.noiseRecords,
+          lastDumpAtMs = snap.lastDumpAtMs,
+        )
+      }
+
+    suspend fun collectExportData(): ExportData =
+      dbLock.withLock {
+        ExportData(
+          aircraft = aircraftDao.getAll(),
+          frames = frameDao.getAll(),
+          positions = positionDao.getAll(),
+          subscriptions = subscriptionDao.getAll(),
+        )
+      }
+
+    /** Wipes observed traffic; the watchlist survives and the board journal refills. */
+    suspend fun clearTraffic() {
+      while (persistQueue.tryReceive().isSuccess) {
+        // Drop pending writes so nothing re-inserts what we are about to delete.
+      }
+      dbLock.withLock {
+        frameDao.deleteAll()
+        positionDao.deleteAll()
+        aircraftDao.deleteAll()
+      }
+      fold.reset()
+      wallByIcao.value = emptyMap()
+      dumpMaxCaptureMs = 0
+    }
+
+    // ------------------------------------------------------------- maintenance
+
+    private suspend fun seedFromDatabase() {
+      val rows = aircraftDao.getAll()
+      if (rows.isEmpty()) return
+      val knownWords = frameDao.icaoWordPairs().groupBy({ it.icao }, { it.word }).mapValues { it.value.toSet() }
+      fold.seed(rows.map { it.toDomain() }, knownWords)
+      wallByIcao.value = rows.mapNotNull { row -> row.icao.takeIf { row.lastSeenWallMs > 0 }?.let { it to row.lastSeenWallMs } }.toMap()
+    }
+
+    private suspend fun prune() {
+      dbLock.withLock {
+        frameDao.pruneGlobal(MAX_FRAMES_TOTAL)
+        positionDao.pruneGlobal(MAX_POSITIONS_TOTAL)
+        frameDao.icaosExceeding(MAX_FRAMES_PER_AIRCRAFT).forEach {
+          frameDao.pruneForIcao(it, MAX_FRAMES_PER_AIRCRAFT)
+        }
+        positionDao.icaosExceeding(MAX_POSITIONS_PER_AIRCRAFT).forEach {
+          positionDao.pruneForIcao(it, MAX_POSITIONS_PER_AIRCRAFT)
+        }
+        pruneStaleAircraft()
+      }
+    }
+
+    private suspend fun pruneStaleAircraft() {
+      val cutoff = System.currentTimeMillis() - MAX_AGE_MS
+      val watched = subscriptionDao.getAll().map { it.icao }.toSet()
+      aircraftDao.getAll().forEach { row ->
+        val stale = row.lastSeenWallMs in 1 until cutoff
+        if (stale && row.icao !in watched) {
+          aircraftDao.delete(row.icao)
+          frameDao.deleteForIcao(row.icao)
+          positionDao.deleteForIcao(row.icao)
+        }
+      }
+    }
+
+    // ------------------------------------------------------------- mapping
+
+    private fun PersistItem.toEntity(): AircraftEntity =
+      AircraftEntity(
+        icao = aircraft.icao,
+        callsign = aircraft.callsign,
+        firstSeenMs = aircraft.firstSeenMs,
+        lastSeenMs = aircraft.lastSeenMs,
+        lastSeenWallMs = wallMs,
+        frameCount = aircraft.frameCount,
+        uniqueWords = aircraft.uniqueWords,
+        altitudeFt = aircraft.altitudes.lastOrNull()?.ft,
+        headingDeg = aircraft.heading,
+        airspeedKt = aircraft.airspeed,
+        speedType = aircraft.speedType,
+        vsFpm = aircraft.verticalSpeed,
+        vsSource = aircraft.vsSource,
+        gsKt = aircraft.groundSpeed,
+        trackDeg = aircraft.track,
+        squawk = aircraft.squawk,
+        emergency = aircraft.emergency,
+        apAltitudeFt = aircraft.apAltitude,
+        qnhMbar = aircraft.qnh,
+        apHeadingDeg = aircraft.apHeading,
+        lat = aircraft.position?.lat,
+        lon = aircraft.position?.lon,
+        posCapturedMs = aircraft.position?.capturedAtMs,
+      )
+
+    private fun AircraftEntity.toDomain(): Aircraft =
+      Aircraft(
+        icao = icao,
+        callsign = callsign,
+        firstSeenMs = firstSeenMs,
+        lastSeenMs = lastSeenMs,
+        frameCount = frameCount,
+        uniqueWords = uniqueWords,
+        altitudes =
+          altitudeFt
+            ?.let { listOf(AltPoint(lastSeenMs, it, 0L)) }
+            .orEmpty(),
+        heading = headingDeg,
+        airspeed = airspeedKt,
+        speedType = speedType,
+        verticalSpeed = vsFpm,
+        vsSource = vsSource,
+        groundSpeed = gsKt,
+        track = trackDeg,
+        squawk = squawk,
+        emergency = emergency,
+        apAltitude = apAltitudeFt,
+        qnh = qnhMbar,
+        apHeading = apHeadingDeg,
+        position =
+          lat
+            ?.let { la -> lon?.let { lo -> LatLon(la, lo, posCapturedMs ?: 0L) } },
+      )
+
+    private companion object {
+      const val MAX_BATCH = 500
+      const val PERSIST_QUEUE_CAPACITY = 10_000
+      const val PRUNE_EVERY = 1_000
+      const val MAX_FRAMES_TOTAL = 20_000
+      const val MAX_POSITIONS_TOTAL = 20_000
+      const val MAX_FRAMES_PER_AIRCRAFT = 500
+      const val MAX_POSITIONS_PER_AIRCRAFT = 300
+      const val MAX_AGE_MS = 30L * 24 * 60 * 60 * 1000
+    }
+  }
