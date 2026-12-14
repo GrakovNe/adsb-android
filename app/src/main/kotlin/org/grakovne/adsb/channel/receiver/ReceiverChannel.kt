@@ -1,5 +1,9 @@
 package org.grakovne.adsb.channel.receiver
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -11,18 +15,25 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import org.grakovne.adsb.common.AppScope
 import org.grakovne.adsb.common.RunningComponent
 import timber.log.Timber
 import java.io.ByteArrayOutputStream
+import java.net.ConnectException
 import java.net.InetSocketAddress
+import java.net.NoRouteToHostException
 import java.net.Socket
+import java.net.SocketTimeoutException
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.random.Random
 
 sealed interface ConnectionState {
   data object Idle : ConnectionState
@@ -30,6 +41,7 @@ sealed interface ConnectionState {
   data class Connecting(
     val host: String,
     val port: Int,
+    val attempt: Int,
   ) : ConnectionState
 
   data class Connected(
@@ -45,41 +57,24 @@ sealed interface ConnectionState {
   ) : ConnectionState
 }
 
-sealed interface SxEvent {
-  data class Log(
-    val record: SxLogRecord,
-    val raw: String,
-    val receivedAtMs: Long,
-  ) : SxEvent
-
-  data class Status(
-    val status: SxStatus,
-  ) : SxEvent
-
-  data class Diag(
-    val text: String,
-    val receivedAtMs: Long,
-  ) : SxEvent
-
-  data class ParseError(
-    val raw: String,
-  ) : SxEvent
-
-  data object DumpEnd : SxEvent
-}
-
 data class ChannelStats(
   val lines: Long = 0,
   val bytes: Long = 0,
   val dumps: Int = 0,
+  val parseErrors: Long = 0,
   val lastDumpAtMs: Long? = null,
 )
 
 /**
  * The TCP door into the board's field console. One connection, up to four seats on
  * the board side; everything the receiver prints is tee'd here, and commands like
- * `status` and `dump` are written back as plain lines. A dropped link is re-opened
- * every five seconds while the user still wants to be connected.
+ * `status` and `dump` are written back as plain lines.
+ *
+ * Liveness: the board proves it is alive with `SXCLOCK` at least every 60 s, so a
+ * read that stays idle for [READ_IDLE_TIMEOUT_MS] means a dead link — the socket
+ * times out and the session restarts. Reconnects use exponential backoff with
+ * jitter and wake immediately when the phone's network returns; a lost default
+ * network closes the socket so a zombie session cannot linger.
  */
 @Singleton
 class ReceiverChannel
@@ -87,6 +82,7 @@ class ReceiverChannel
   constructor(
     @AppScope private val scope: CoroutineScope,
     private val preferences: ReceiverPreferences,
+    @ApplicationContext private val context: Context,
   ) : RunningComponent {
     private val json =
       Json {
@@ -98,7 +94,7 @@ class ReceiverChannel
     private val _state = MutableStateFlow<ConnectionState>(ConnectionState.Idle)
     val state: StateFlow<ConnectionState> = _state.asStateFlow()
 
-    private val _events = MutableSharedFlow<SxEvent>(extraBufferCapacity = 8192)
+    private val _events = MutableSharedFlow<SxEvent>(extraBufferCapacity = EVENT_BUFFER)
     val events: SharedFlow<SxEvent> = _events.asSharedFlow()
 
     private val _lastStatus = MutableStateFlow<SxStatus?>(null)
@@ -107,11 +103,30 @@ class ReceiverChannel
     private val _stats = MutableStateFlow(ChannelStats())
     val stats: StateFlow<ChannelStats> = _stats.asStateFlow()
 
+    /** Wakes a pending backoff wait the moment the phone gets a network again. */
+    private val networkUp = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
     @Volatile private var socket: Socket? = null
     private var sessionJob: Job? = null
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var wantConnected = false
     private var sessionHost = preferences.getHost()
     private var sessionPort = preferences.getPort()
+
+    @Volatile private var lastBootId: String? = null
+    private var redumpedForBoot: String? = null
+    private val writeLock = Any()
+
+    override fun onCreate() {
+      registerNetworkCallback()
+    }
+
+    override fun onDestroy() {
+      disconnect()
+      val cm = context.getSystemService(ConnectivityManager::class.java)
+      networkCallback?.let { callback -> runCatching { cm?.unregisterNetworkCallback(callback) } }
+      networkCallback = null
+    }
 
     fun connect(
       host: String,
@@ -146,25 +161,40 @@ class ReceiverChannel
     }
 
     private fun startSession() {
+      closeSocket() // unblock a readLoop the cancellation alone cannot interrupt
       sessionJob?.cancel()
       sessionJob =
         scope.launch(Dispatchers.IO) {
+          var attempt = 0
           while (wantConnected) {
-            _state.value = ConnectionState.Connecting(sessionHost, sessionPort)
+            _state.value = ConnectionState.Connecting(sessionHost, sessionPort, attempt)
             val failure = runCatching { runSession() }.exceptionOrNull()
             if (!wantConnected) return@launch
+            if (failure is CancellationException) return@launch
             if (failure != null) {
               Timber.w(failure, "receiver session on $sessionHost:$sessionPort failed")
               _state.value =
                 ConnectionState.Failed(
                   sessionHost,
                   sessionPort,
-                  failure.message ?: failure.javaClass.simpleName,
+                  failure.describe(),
                 )
             }
-            delay(RECONNECT_DELAY_MS)
+            // Any end of a session while we still want one — error or a clean
+            // close (the board evicts the oldest seat at four clients) — backs off.
+            attempt++
+            awaitBackoff(attempt)
           }
         }
+    }
+
+    /** Waits out the backoff for [attempt], or returns early when a network appears. */
+    private suspend fun awaitBackoff(attempt: Int) {
+      if (attempt <= 0) return
+      val base = minOf(MAX_BACKOFF_MS, BASE_BACKOFF_MS shl (attempt - 1).coerceAtMost(5))
+      val jitter = (Random.nextDouble() * base * JITTER_FRACTION).toLong()
+      val waitMs = base + jitter
+      withTimeoutOrNull(waitMs) { networkUp.first() }
     }
 
     private suspend fun runSession() {
@@ -173,23 +203,21 @@ class ReceiverChannel
       try {
         s.connect(InetSocketAddress(sessionHost, sessionPort), CONNECT_TIMEOUT_MS)
         s.tcpNoDelay = true
+        s.soTimeout = READ_IDLE_TIMEOUT_MS.toInt()
         _state.value = ConnectionState.Connected(sessionHost, sessionPort, System.currentTimeMillis())
         sendCommand("status")
         sendCommand("dump")
-        val refreshJob =
+        val statusJob =
           scope.launch(Dispatchers.IO) {
             while (isActive) {
-              delay(REFRESH_INTERVAL_MS)
-              if (wantConnected) {
-                sendCommand("status")
-                sendCommand("dump")
-              }
+              delay(STATUS_INTERVAL_MS)
+              if (wantConnected) sendCommand("status")
             }
           }
         try {
           readLoop(s)
         } finally {
-          refreshJob.cancel()
+          statusJob.cancel()
         }
       } finally {
         runCatching { s.close() }
@@ -217,48 +245,78 @@ class ReceiverChannel
         }
         pending.reset()
         pending.write(data, start, data.size - start)
-        if (pending.size() > MAX_LINE_BYTES) pending.reset() // a torn line, drop it
+        if (pending.size() > MAX_LINE_BYTES) {
+          // A torn line with no newline in 8 KiB: drop it and start clean.
+          pending.reset()
+          _stats.update { it.copy(parseErrors = it.parseErrors + 1) }
+          _events.tryEmit(SxEvent.ParseError("<torn line dropped>"))
+        }
       }
     }
 
     private fun handleLine(line: String) {
       _stats.update { it.copy(lines = it.lines + 1) }
       val receivedAt = System.currentTimeMillis()
-      when {
-        SxLineParser.isLog(line) -> {
-          val payload = SxLineParser.logPayload(line)
-          runCatching { json.decodeFromString<SxLogRecord>(payload) }
-            .onSuccess { _events.tryEmit(SxEvent.Log(it, line, receivedAt)) }
-            .onFailure {
-              Timber.w(it, "unparseable SXLOG line")
-              _events.tryEmit(SxEvent.ParseError(line))
-            }
+      val event = SxLineParser.parse(line, receivedAt, json)
+      if (event == null) {
+        _stats.update { it.copy(parseErrors = it.parseErrors + 1) }
+        _events.tryEmit(SxEvent.ParseError(line))
+        return
+      }
+      when (event) {
+        is SxEvent.Observation -> {
+          noteBoot(event.record.boot)
         }
 
-        line.startsWith("SXSTATUS ") -> {
-          SxLineParser.parseStatus(line, receivedAt)?.let {
-            _lastStatus.value = it
-            _events.tryEmit(SxEvent.Status(it))
-          }
+        is SxEvent.Status -> {
+          noteBoot(event.status.bootId)
+          _lastStatus.value = event.status
         }
 
-        SxLineParser.isEnd(line) -> {
+        is SxEvent.Clock -> {
+          noteBoot(event.clock.bootId)
+        }
+
+        is SxEvent.Ready -> {
+          noteBoot(event.ready.bootId)
+        }
+
+        is SxEvent.Df11 -> {
+          noteBoot(event.df11.bootId)
+        }
+
+        is SxEvent.DumpEnd -> {
           _stats.update { it.copy(dumps = it.dumps + 1, lastDumpAtMs = receivedAt) }
-          _events.tryEmit(SxEvent.DumpEnd)
         }
 
         else -> {
-          _events.tryEmit(SxEvent.Diag(line, receivedAt))
+          Unit
         }
+      }
+      _events.tryEmit(event)
+    }
+
+    /** A boot id the app has not seen before means the board restarted: backfill it. */
+    private fun noteBoot(bootId: String?) {
+      if (bootId.isNullOrEmpty()) return
+      val previous = lastBootId
+      lastBootId = bootId
+      if (previous != null && previous != bootId && redumpedForBoot != bootId) {
+        redumpedForBoot = bootId
+        Timber.i("receiver rebooted: $previous -> $bootId, requesting journal backfill")
+        sendCommand("status")
+        sendCommand("dump")
       }
     }
 
     private fun sendCommand(command: String) {
       val s = socket ?: return
-      runCatching {
-        s.outputStream.write((command + "\n").toByteArray(Charsets.UTF_8))
-        s.outputStream.flush()
-      }.onFailure { Timber.w(it, "command send failed") }
+      synchronized(writeLock) {
+        runCatching {
+          s.outputStream.write((command + "\n").toByteArray(Charsets.UTF_8))
+          s.outputStream.flush()
+        }.onFailure { Timber.w(it, "command send failed") }
+      }
     }
 
     private fun closeSocket() {
@@ -266,16 +324,42 @@ class ReceiverChannel
       socket = null
     }
 
-    override fun onDestroy() {
-      disconnect()
+    private fun registerNetworkCallback() {
+      val cm = context.getSystemService(ConnectivityManager::class.java) ?: return
+      val callback =
+        object : ConnectivityManager.NetworkCallback() {
+          override fun onAvailable(network: Network) {
+            networkUp.tryEmit(Unit)
+          }
+
+          override fun onLost(network: Network) {
+            // The receiver lives on the LAN; without a default network the socket
+            // is a zombie. Fail the session fast instead of waiting for the read timeout.
+            closeSocket()
+          }
+        }
+      networkCallback = callback
+      runCatching { cm.registerDefaultNetworkCallback(callback) }
+        .onFailure { Timber.w(it, "network callback registration failed") }
     }
 
     private companion object {
       const val CHUNK = 8192
       const val MAX_LINE_BYTES = 8192
+      const val EVENT_BUFFER = 16_384
       const val CONNECT_TIMEOUT_MS = 4000
-      const val RECONNECT_DELAY_MS = 5_000L
-      const val REFRESH_INTERVAL_MS = 60_000L
+      const val READ_IDLE_TIMEOUT_MS = 150_000L
+      const val STATUS_INTERVAL_MS = 60_000L
+      const val BASE_BACKOFF_MS = 1000L
+      const val MAX_BACKOFF_MS = 30_000L
+      const val JITTER_FRACTION = 0.25
       private const val NL = '\n'.code.toByte()
     }
+  }
+
+private fun Throwable.describe(): String =
+  when (this) {
+    is SocketTimeoutException -> "receiver stopped responding"
+    is ConnectException, is NoRouteToHostException -> "receiver unreachable"
+    else -> message ?: javaClass.simpleName
   }

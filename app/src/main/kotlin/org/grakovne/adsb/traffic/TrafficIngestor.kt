@@ -28,9 +28,17 @@ class TrafficIngestor
         scope.launch {
           channel.events.collect { event ->
             when (event) {
-              is SxEvent.Log -> trafficStore.ingest(event.record, event.raw, event.receivedAtMs)
-              is SxEvent.DumpEnd -> trafficStore.noteDumpEnd()
-              else -> Unit
+              is SxEvent.Observation -> {
+                trafficStore.ingest(event.record, event.raw, event.receivedAtMs)
+              }
+
+              is SxEvent.DumpEnd -> {
+                trafficStore.noteDumpEnd()
+              }
+
+              else -> {
+                Unit
+              }
             }
           }
         }

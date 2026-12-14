@@ -6,13 +6,13 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
-import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import org.grakovne.adsb.channel.receiver.PreferenceStore
 import org.grakovne.adsb.channel.receiver.ReceiverPreferences
 import org.grakovne.adsb.common.AppScope
+import javax.inject.Singleton
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -25,7 +25,9 @@ object AppModule {
 
   @Provides
   @Singleton
-  fun preferenceStore(@ApplicationContext app: Context): PreferenceStore = PreferenceStore(app)
+  fun preferenceStore(
+    @ApplicationContext app: Context,
+  ): PreferenceStore = PreferenceStore(app)
 
   @Provides
   @Singleton

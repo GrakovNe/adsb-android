@@ -184,17 +184,18 @@ org.grakovne.adsb
 
 - [x] P0. Baseline: repo state, protocol verified vs firmware, env audit
       (JDK 25, SDK 37.1, KVM emulator, receiver reachable).
-- [ ] P1. Gradle modernization: hilt 2.61 + KSP 2.3.15 + room 2.8.5 + kotlinter
+- [x] P1. Gradle modernization: hilt 2.61 + KSP 2.3.15 + room 2.8.5 + kotlinter
       5.7.1 + mockk + androidx.test + osmdroid + jacoco; `minified` build type;
       R8 on; Hilt bootstrap (Application, modules, ViewModels, screens);
       AppGraph removed; unit tests green.
-- [ ] P2. Room layer: entities/DAOs/database v1 + schemas export; pruning;
+- [ ] P2. Channel protocol v2 (swapped before Room: repository builds on typed
+      events): full SX* parser (SXOBS/SXSTATUS/SXCLOCK/SXDF11/SXREADY/SXWIFI/
+      SXIMPORT/SXERROR), live ingest, backoff+jitter, idle timeout, network
+      callback, boot-change re-dump, command queue; parser unit tests from
+      firmware fixtures.
+- [ ] P3. Room layer: entities/DAOs/database v1 + schemas export; pruning;
       TrafficRepository (fold, dedupe (boot,block), snapshot, wall-clock
       estimate); startup backfill from DB; migration/DAO tests.
-- [ ] P3. Channel hardening: full SX* parser (SXOBS/SXSTATUS/SXCLOCK/SXDF11/
-      SXREADY/SXWIFI/SXIMPORT/SXERROR), live ingest, backoff+jitter, idle
-      timeout, network callback, boot-change re-dump, command queue;
-      parser unit tests from firmware fixtures.
 - [ ] P4. Foreground service + notifications: FGS specialUse, channels,
       watchlist (subscriptions), WatchNotifier rules, notify settings,
       permission flows (POST_NOTIFICATIONS, FGS start restrictions).
