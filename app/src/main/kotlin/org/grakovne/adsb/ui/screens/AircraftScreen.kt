@@ -141,7 +141,7 @@ fun AircraftScreen(icao: String, viewModel: TrafficViewModel, onBack: () -> Unit
             add(stringResource(R.string.aircraft_frames) to "${ac.frameCount} (${ac.uniqueWords} uniq)")
             add(
               stringResource(R.string.aircraft_last_seen) to
-                TimeAgo.format(context, ac.lastSeenMs),
+                TimeAgo.format(context, ac.lastSeenMs, nowMs = snapshot.boardNowMs),
             )
           },
       )

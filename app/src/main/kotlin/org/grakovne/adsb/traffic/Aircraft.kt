@@ -59,6 +59,13 @@ data class TrafficSnapshot(
   val noiseRecords: Int = 0,
   val newSinceLastDump: Int = 0,
   val lastDumpAtMs: Long? = null,
+  /**
+   * The newest board capture time seen so far, in the board's monotonic
+   * capture_ms scale. Age stamps are measured against this, never against the
+   * phone wall clock: the two clocks have no shared epoch, so subtracting one
+   * from the other yields nonsense like "499216 hours ago".
+   */
+  val boardNowMs: Long = 0,
 )
 
 /** Merges decoded journal records into per-aircraft state and publishes snapshots. */

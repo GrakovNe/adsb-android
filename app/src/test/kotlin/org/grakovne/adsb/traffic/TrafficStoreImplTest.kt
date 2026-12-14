@@ -85,6 +85,23 @@ class TrafficStoreImplTest {
   }
 
   @Test
+  fun `boardNowMs tracks the newest board capture time, not the wall clock`() {
+    val store = TrafficStoreImpl()
+    // capture_ms 57980649 (tc0) and 62758722 (svr) are board monotonic values.
+    store.ingest(record(tc0Line), tc0Line, 1_000L)
+    store.ingest(record(svrLine), svrLine, 1_001L)
+
+    val snap = store.snapshot.value
+    assertEquals(62758722L, snap.boardNowMs)
+
+    val list = snap.aircraft
+    // The newest aircraft sits exactly at the reference (zero age)...
+    assertEquals(0L, snap.boardNowMs - list.first().lastSeenMs)
+    // ...and the older one lags by the board-time gap between the two captures.
+    assertEquals(62758722L - 57980649L, snap.boardNowMs - list.last().lastSeenMs)
+  }
+
+  @Test
   fun `aircraft lookup is case-insensitive and unknown icao returns null`() {
     val store = TrafficStoreImpl()
     store.ingest(record(svrLine), svrLine, 1_000L)

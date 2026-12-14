@@ -162,12 +162,14 @@ class TrafficStoreImpl : TrafficStore {
       _snapshot.value.aircraft.firstOrNull { it.icao == icao.uppercase() }
 
     private fun publish(atMs: Long?) {
+      val list =
+        aircraftByIcao.values
+          .map { ac -> ac.toAircraft() }
+          .sortedByDescending { a -> a.lastSeenMs }
       _snapshot.update {
         it.copy(
-          aircraft =
-            aircraftByIcao.values
-              .map { ac -> ac.toAircraft() }
-              .sortedByDescending { a -> a.lastSeenMs },
+          aircraft = list,
+          boardNowMs = list.maxOfOrNull { a -> a.lastSeenMs } ?: 0L,
           packetRecords = packetRecords,
           noiseRecords = noiseRecords,
           newSinceLastDump = newInBatch,

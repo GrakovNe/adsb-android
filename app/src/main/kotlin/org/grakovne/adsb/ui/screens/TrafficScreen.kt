@@ -80,7 +80,7 @@ fun TrafficScreen(viewModel: TrafficViewModel, onAircraftClick: (String) -> Unit
       items(snapshot.aircraft, key = { it.icao }) { aircraft ->
         AircraftCard(
           aircraft = aircraft,
-          ageText = TimeAgo.format(context, aircraft.lastSeenMs),
+          ageText = TimeAgo.format(context, aircraft.lastSeenMs, nowMs = snapshot.boardNowMs),
           onClick = { onAircraftClick(aircraft.icao) },
         )
       }
