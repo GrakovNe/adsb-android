@@ -27,7 +27,12 @@ import java.util.Locale
 
 /** One row in the traffic list: callsign over ICAO, with the live flight data strip. */
 @Composable
-fun AircraftCard(aircraft: Aircraft, ageText: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun AircraftCard(
+  aircraft: Aircraft,
+  ageText: String,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
   Card(
     modifier = modifier.fillMaxWidth().clickable(onClick = onClick),
     shape = RoundedCornerShape(16.dp),
@@ -65,8 +70,11 @@ fun AircraftCard(aircraft: Aircraft, ageText: String, onClick: () -> Unit, modif
           DataPoint(
             label = stringResource(R.string.aircraft_altitude),
             value =
-              if (min == max) "$min ft"
-              else "$min…$max ft",
+              if (min == max) {
+                "$min ft"
+              } else {
+                "$min…$max ft"
+              },
           )
         }
         aircraft.heading?.let { DataPoint(stringResource(R.string.aircraft_heading), String.format(Locale.ROOT, "%.0f°", it)) }
@@ -89,7 +97,11 @@ fun AircraftCard(aircraft: Aircraft, ageText: String, onClick: () -> Unit, modif
 }
 
 @Composable
-private fun DataPoint(label: String, value: String, valueColor: Color? = null) {
+private fun DataPoint(
+  label: String,
+  value: String,
+  valueColor: Color? = null,
+) {
   Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
     Text(
       text = label,

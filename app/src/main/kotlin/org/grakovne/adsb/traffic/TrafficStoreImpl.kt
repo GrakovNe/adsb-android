@@ -6,14 +6,21 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import org.grakovne.adsb.adsb.Df17
 import org.grakovne.adsb.channel.receiver.SxLogRecord
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
  * Folds every journal record into a per-aircraft picture. The board re-prints its
  * whole journal on every `dump`, so records are deduplicated by a 64-bit FNV-1a hash
  * of the raw line; only genuinely new words reach the aircraft state.
  */
-class TrafficStoreImpl : TrafficStore {
-    private class MutableAircraft(val icao: String) {
+@Singleton
+class TrafficStoreImpl
+  @Inject
+  constructor() : TrafficStore {
+    private class MutableAircraft(
+      val icao: String,
+    ) {
       var callsign: String? = null
       var firstSeenMs = 0L
       var lastSeenMs = 0L
@@ -35,6 +42,7 @@ class TrafficStoreImpl : TrafficStore {
       var position: LatLon? = null
       val tcCounts = HashMap<Long, Int>()
       val recentFrames = ArrayDeque<FrameView>()
+
       // Latest position frames per parity, for CPR pairing.
       var evenWord: String? = null
       var evenAtMs = 0L
@@ -52,7 +60,11 @@ class TrafficStoreImpl : TrafficStore {
     private val _snapshot = MutableStateFlow(TrafficSnapshot())
     override val snapshot: StateFlow<TrafficSnapshot> = _snapshot.asStateFlow()
 
-    override fun ingest(record: SxLogRecord, raw: String, receivedAtMs: Long): Boolean {
+    override fun ingest(
+      record: SxLogRecord,
+      raw: String,
+      receivedAtMs: Long,
+    ): Boolean {
       val hash = fnv1a(raw)
       val duplicate = !seenHashes.add(hash)
       if (seenHashes.size > MAX_SEEN) seenHashes.clear().also { seenHashes.add(hash) }
@@ -70,10 +82,11 @@ class TrafficStoreImpl : TrafficStore {
         return !duplicate
       }
 
-      val frame = Df17.decode(word) ?: run {
-        if (!duplicate) publish(receivedAtMs)
-        return !duplicate
-      }
+      val frame =
+        Df17.decode(word) ?: run {
+          if (!duplicate) publish(receivedAtMs)
+          return !duplicate
+        }
       if (duplicate) return false
       newInBatch++
 
@@ -96,8 +109,14 @@ class TrafficStoreImpl : TrafficStore {
 
       frame.velocity?.let { v ->
         v.heading?.let { ac.heading = it }
-        v.speed?.let { ac.airspeed = it; ac.speedType = v.speedType }
-        v.vs?.let { ac.verticalSpeed = it; ac.vsSource = v.vsSource }
+        v.speed?.let {
+          ac.airspeed = it
+          ac.speedType = v.speedType
+        }
+        v.vs?.let {
+          ac.verticalSpeed = it
+          ac.vsSource = v.vsSource
+        }
         v.gs?.let { ac.groundSpeed = it }
         v.track?.let { ac.track = it }
       }
@@ -144,7 +163,7 @@ class TrafficStoreImpl : TrafficStore {
       }
 
       ac.recentFrames.addFirst(
-        FrameView(capturedAt, frame.typeCode, summarize(frame), word)
+        FrameView(capturedAt, frame.typeCode, summarize(frame), word),
       )
       while (ac.recentFrames.size > MAX_FRAMES_KEPT) ac.recentFrames.removeLast()
 
@@ -158,8 +177,7 @@ class TrafficStoreImpl : TrafficStore {
       publish(lastDumpAtMs!!)
     }
 
-    override fun aircraft(icao: String): Aircraft? =
-      _snapshot.value.aircraft.firstOrNull { it.icao == icao.uppercase() }
+    override fun aircraft(icao: String): Aircraft? = _snapshot.value.aircraft.firstOrNull { it.icao == icao.uppercase() }
 
     private fun publish(atMs: Long?) {
       val list =
@@ -207,27 +225,46 @@ class TrafficStoreImpl : TrafficStore {
     private fun summarize(frame: Df17.Frame): String =
       buildString {
         when (frame.typeCode) {
-          1L, 2L, 3L, 4L -> append(frame.callsign ?: "?")
-          0L, 9L, 10L, 11L, 12L, 13L, 14L, 15L, 16L, 17L, 18L ->
+          1L, 2L, 3L, 4L -> {
+            append(frame.callsign ?: "?")
+          }
+
+          0L, 9L, 10L, 11L, 12L, 13L, 14L, 15L, 16L, 17L, 18L -> {
             frame.altitudeFt?.let { append("ALT $it ft") } ?: append("ALT —")
-          19L ->
+          }
+
+          19L -> {
             frame.velocity?.let { v ->
               v.heading?.let { append("HDG %.1f° ".format(it)) }
               v.speed?.let { append("$it ${v.speedType ?: ""} ".trim()) }
               v.vs?.let { append("VS ${if (it > 0) "+" else ""}$it") }
             }
-          20L, 21L, 22L -> frame.altitudeM?.let { append("GNSS $it m") }
-          28L ->
+          }
+
+          20L, 21L, 22L -> {
+            frame.altitudeM?.let { append("GNSS $it m") }
+          }
+
+          28L -> {
             frame.status?.let { s ->
               if (s.subtype == 1L) append("squawk ${s.squawk}") else append("TC28 st${s.subtype}")
             }
-          29L ->
+          }
+
+          29L -> {
             frame.target?.let { t ->
               t.selAltFt?.let { append("AP $it ft ") }
               t.qnhMbar?.let { append("QNH $it") }
             }
-          31L -> frame.op?.let { append("v${it.version} SIL${it.sil} NACp${it.nacp}") }
-          else -> append("TC${frame.typeCode}")
+          }
+
+          31L -> {
+            frame.op?.let { append("v${it.version} SIL${it.sil} NACp${it.nacp}") }
+          }
+
+          else -> {
+            append("TC${frame.typeCode}")
+          }
         }
       }
 

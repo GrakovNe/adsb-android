@@ -16,7 +16,11 @@ import androidx.compose.ui.unit.dp
 
 /** A label/value tile used on the status and aircraft screens. */
 @Composable
-fun StatTile(label: String, value: String, modifier: Modifier = Modifier) {
+fun StatTile(
+  label: String,
+  value: String,
+  modifier: Modifier = Modifier,
+) {
   Surface(
     modifier = modifier,
     shape = RoundedCornerShape(12.dp),

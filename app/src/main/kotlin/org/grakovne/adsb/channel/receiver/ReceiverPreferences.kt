@@ -3,7 +3,9 @@ package org.grakovne.adsb.channel.receiver
 import kotlinx.coroutines.flow.Flow
 import org.grakovne.adsb.common.ColorScheme
 
-class ReceiverPreferences(private val store: PreferenceStore) {
+class ReceiverPreferences(
+  private val store: PreferenceStore,
+) {
   val hostFlow: Flow<String> =
     store.flow(KEY_HOST) { it.getString(KEY_HOST, DEFAULT_HOST) ?: DEFAULT_HOST }
 
@@ -15,7 +17,8 @@ class ReceiverPreferences(private val store: PreferenceStore) {
 
   val colorSchemeFlow: Flow<ColorScheme> =
     store.flow(KEY_COLOR_SCHEME) {
-      it.getString(KEY_COLOR_SCHEME, ColorScheme.FOLLOW_SYSTEM.name)
+      it
+        .getString(KEY_COLOR_SCHEME, ColorScheme.FOLLOW_SYSTEM.name)
         ?.let { name -> runCatching { ColorScheme.valueOf(name) }.getOrNull() }
         ?: ColorScheme.FOLLOW_SYSTEM
     }

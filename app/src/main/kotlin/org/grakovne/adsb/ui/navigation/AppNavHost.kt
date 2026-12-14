@@ -7,11 +7,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Flight
 import androidx.compose.material.icons.filled.MonitorHeart
 import androidx.compose.material.icons.filled.Wifi
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -29,11 +30,13 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.navArgument
 import org.grakovne.adsb.R
-import org.grakovne.adsb.common.AppGraph
 import org.grakovne.adsb.ui.screens.AircraftScreen
 import org.grakovne.adsb.ui.screens.ConnectionScreen
 import org.grakovne.adsb.ui.screens.StatusScreen
 import org.grakovne.adsb.ui.screens.TrafficScreen
+import org.grakovne.adsb.viewmodel.ConnectionViewModel
+import org.grakovne.adsb.viewmodel.StatusViewModel
+import org.grakovne.adsb.viewmodel.TrafficViewModel
 
 private val enterTransition: EnterTransition =
   slideInHorizontally(initialOffsetX = { it }, animationSpec = tween()) +
@@ -51,7 +54,11 @@ private val popExitTransition: ExitTransition =
   slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween()) +
     fadeOut(animationSpec = tween())
 
-private data class Tab(val route: String, val labelRes: Int, val icon: ImageVector)
+private data class Tab(
+  val route: String,
+  val labelRes: Int,
+  val icon: ImageVector,
+)
 
 private val tabs =
   listOf(
@@ -64,7 +71,6 @@ private val tabs =
 fun AppNavHost(
   navController: NavHostController,
   navigationService: AppNavigationService,
-  graph: AppGraph,
 ) {
   val backStackEntry by navController.currentBackStackEntryAsState()
   val currentRoute = backStackEntry?.destination?.route
@@ -96,18 +102,21 @@ fun AppNavHost(
       popExitTransition = { popExitTransition },
     ) {
       composable(ROUTE_TRAFFIC) {
+        val viewModel: TrafficViewModel = hiltViewModel()
         TrafficScreen(
-          viewModel = graph.trafficViewModel,
+          viewModel = viewModel,
           onAircraftClick = navigationService::showAircraft,
         )
       }
 
       composable(ROUTE_STATUS) {
-        StatusScreen(viewModel = graph.statusViewModel)
+        val viewModel: StatusViewModel = hiltViewModel()
+        StatusScreen(viewModel = viewModel)
       }
 
       composable(ROUTE_CONNECTION) {
-        ConnectionScreen(viewModel = graph.connectionViewModel)
+        val viewModel: ConnectionViewModel = hiltViewModel()
+        ConnectionScreen(viewModel = viewModel)
       }
 
       composable(
@@ -115,9 +124,10 @@ fun AppNavHost(
         arguments = listOf(navArgument(ARG_ICAO) { type = NavType.StringType }),
       ) { entry ->
         val icao = entry.arguments?.getString(ARG_ICAO).orEmpty()
+        val viewModel: TrafficViewModel = hiltViewModel()
         AircraftScreen(
           icao = icao,
-          viewModel = graph.trafficViewModel,
+          viewModel = viewModel,
           onBack = navigationService::goBack,
         )
       }

@@ -4,7 +4,9 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 
 /** Typed navigation commands, mirroring how the lissen app drives its NavHost. */
-class AppNavigationService(private val host: NavHostController) {
+class AppNavigationService(
+  private val host: NavHostController,
+) {
   fun showTraffic(clearHistory: Boolean = false) {
     host.navigate(ROUTE_TRAFFIC) {
       val startId = host.graph.findStartDestination().id

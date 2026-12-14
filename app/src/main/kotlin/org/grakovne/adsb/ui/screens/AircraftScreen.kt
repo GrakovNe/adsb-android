@@ -32,7 +32,11 @@ import java.util.Locale
 
 /** Everything the app knows about one ICAO address, merged from all frames. */
 @Composable
-fun AircraftScreen(icao: String, viewModel: TrafficViewModel, onBack: () -> Unit) {
+fun AircraftScreen(
+  icao: String,
+  viewModel: TrafficViewModel,
+  onBack: () -> Unit,
+) {
   val snapshot by viewModel.snapshot.collectAsState()
   val aircraft = snapshot.aircraft.firstOrNull { it.icao == icao }
   val context = LocalContext.current
@@ -130,7 +134,10 @@ fun AircraftScreen(icao: String, viewModel: TrafficViewModel, onBack: () -> Unit
               add(stringResource(R.string.aircraft_ap_alt) to "$it ${stringResource(R.string.unit_ft)}")
             }
             ac.qnh?.let {
-              add(stringResource(R.string.aircraft_qnh) to String.format(Locale.ROOT, "%.1f ${stringResource(R.string.unit_mbar)}", it))
+              add(
+                stringResource(R.string.aircraft_qnh) to
+                  String.format(Locale.ROOT, "%.1f ${stringResource(R.string.unit_mbar)}", it),
+              )
             }
             ac.position?.let {
               add(

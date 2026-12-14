@@ -16,25 +16,30 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.compose.rememberNavController
-import org.grakovne.adsb.AdsbApplication
-import org.grakovne.adsb.common.AppGraph
+import dagger.hilt.android.AndroidEntryPoint
+import org.grakovne.adsb.channel.receiver.ReceiverChannel
+import org.grakovne.adsb.channel.receiver.ReceiverPreferences
 import org.grakovne.adsb.common.LocalNetworkAccess
 import org.grakovne.adsb.ui.navigation.AppNavHost
 import org.grakovne.adsb.ui.navigation.AppNavigationService
 import org.grakovne.adsb.ui.theme.PocketAdsbTheme
+import javax.inject.Inject
 
+@AndroidEntryPoint
 class AppActivity : ComponentActivity() {
+  @Inject lateinit var channel: ReceiverChannel
+
+  @Inject lateinit var preferences: ReceiverPreferences
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
 
-    val graph = (application as AdsbApplication).graph
-
     setContent {
       val colorScheme by
-        graph.preferences.colorSchemeFlow.collectAsState(initial = graph.preferences.getColorScheme())
+        preferences.colorSchemeFlow.collectAsState(initial = preferences.getColorScheme())
       val materialYou by
-        graph.preferences.materialYouFlow.collectAsState(initial = graph.preferences.getMaterialYou())
+        preferences.materialYouFlow.collectAsState(initial = preferences.getMaterialYou())
 
       PocketAdsbTheme(colorScheme, materialYou) {
         val navController = rememberNavController()
@@ -44,9 +49,8 @@ class AppActivity : ComponentActivity() {
           AppNavHost(
             navController = navController,
             navigationService = navigationService,
-            graph = graph,
           )
-          RequestLocalNetworkAndConnect(graph)
+          RequestLocalNetworkAndConnect(channel)
         }
       }
     }
@@ -59,16 +63,16 @@ class AppActivity : ComponentActivity() {
  * permission is not required and the connection starts right away.
  */
 @Composable
-private fun RequestLocalNetworkAndConnect(graph: AppGraph) {
+private fun RequestLocalNetworkAndConnect(channel: ReceiverChannel) {
   val context = LocalContext.current
   val launcher =
     rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-      if (it) graph.startConnection()
+      if (it) channel.connectIfConfigured()
     }
 
   LaunchedEffect(Unit) {
     if (LocalNetworkAccess.isGranted(context)) {
-      graph.startConnection()
+      channel.connectIfConfigured()
     } else {
       launcher.launch(LocalNetworkAccess.permission)
     }

@@ -16,12 +16,19 @@ object Bits {
   }
 
   /** [start] is 1-based, like the book's field tables. */
-  fun take(bits: IntArray, start: Int, n: Int): Long {
+  fun take(
+    bits: IntArray,
+    start: Int,
+    n: Int,
+  ): Long {
     var v = 0L
     for (i in start until start + n) v = (v shl 1) or bits[i - 1].toLong()
     return v
   }
 
   /** Python-style modulo: the result always has the sign of [m], never negative. */
-  fun mod(a: Long, m: Long): Long = ((a % m) + m) % m
+  fun mod(
+    a: Long,
+    m: Long,
+  ): Long = ((a % m) + m) % m
 }

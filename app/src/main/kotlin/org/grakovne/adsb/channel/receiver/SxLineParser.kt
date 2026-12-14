@@ -9,7 +9,10 @@ object SxLineParser {
   private const val STATUS_PREFIX = "SXSTATUS "
   const val END = "SXEND"
 
-  fun parseStatus(line: String, receivedAtMs: Long): SxStatus? {
+  fun parseStatus(
+    line: String,
+    receivedAtMs: Long,
+  ): SxStatus? {
     if (!line.startsWith(STATUS_PREFIX)) return null
     val rest = line.removePrefix(STATUS_PREFIX)
     val bootId = rest.substringBefore(' ')

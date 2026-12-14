@@ -81,9 +81,18 @@ fun PocketAdsbTheme(
       materialYouPreferred -> {
         if (isDarkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
       }
-      colorSchemePreference == ColorScheme.BLACK -> BlackColorScheme
-      isDarkTheme -> DarkColorScheme
-      else -> LightColorScheme
+
+      colorSchemePreference == ColorScheme.BLACK -> {
+        BlackColorScheme
+      }
+
+      isDarkTheme -> {
+        DarkColorScheme
+      }
+
+      else -> {
+        LightColorScheme
+      }
     }
 
   MaterialTheme(colorScheme = colors, content = content)

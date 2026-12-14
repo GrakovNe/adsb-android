@@ -29,7 +29,10 @@ import org.grakovne.adsb.viewmodel.TrafficViewModel
 
 /** The main list: every aircraft the receiver has caught, newest first. */
 @Composable
-fun TrafficScreen(viewModel: TrafficViewModel, onAircraftClick: (String) -> Unit) {
+fun TrafficScreen(
+  viewModel: TrafficViewModel,
+  onAircraftClick: (String) -> Unit,
+) {
   val snapshot by viewModel.snapshot.collectAsState()
   val connectionState by viewModel.connectionState.collectAsState()
   val context = LocalContext.current

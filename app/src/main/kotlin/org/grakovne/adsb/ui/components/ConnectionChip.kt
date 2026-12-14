@@ -25,7 +25,10 @@ import org.grakovne.adsb.ui.theme.LevelAmber
 
 /** A small status pill: colored dot plus the current connection state. */
 @Composable
-fun ConnectionChip(state: ConnectionState, modifier: Modifier = Modifier) {
+fun ConnectionChip(
+  state: ConnectionState,
+  modifier: Modifier = Modifier,
+) {
   val (color, label) =
     when (state) {
       is ConnectionState.Connected -> ClimbGreen to stringResource(R.string.status_connected)

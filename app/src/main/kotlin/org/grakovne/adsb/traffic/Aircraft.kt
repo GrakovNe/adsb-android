@@ -3,9 +3,17 @@ package org.grakovne.adsb.traffic
 import kotlinx.coroutines.flow.StateFlow
 import org.grakovne.adsb.channel.receiver.SxLogRecord
 
-data class LatLon(val lat: Double, val lon: Double, val capturedAtMs: Long)
+data class LatLon(
+  val lat: Double,
+  val lon: Double,
+  val capturedAtMs: Long,
+)
 
-data class AltPoint(val capturedAtMs: Long, val ft: Long, val typeCode: Long)
+data class AltPoint(
+  val capturedAtMs: Long,
+  val ft: Long,
+  val typeCode: Long,
+)
 
 /** One row of the per-aircraft frame table. */
 data class FrameView(
@@ -46,10 +54,18 @@ data class Aircraft(
   /** Altitude trend from the last two altitude points: +1 climb, -1 descent. */
   val altitudeTrend: Int
     get() =
-      if (altitudes.size < 2) 0 else {
+      if (altitudes.size < 2) {
+        0
+      } else {
         val a = altitudes.last().ft
         val b = altitudes[altitudes.size - 2].ft
-        if (a > b) 1 else if (a < b) -1 else 0
+        if (a > b) {
+          1
+        } else if (a < b) {
+          -1
+        } else {
+          0
+        }
       }
 }
 
@@ -73,7 +89,11 @@ interface TrafficStore {
   val snapshot: StateFlow<TrafficSnapshot>
 
   /** Returns true when the record was new (not seen in an earlier dump). */
-  fun ingest(record: SxLogRecord, raw: String, receivedAtMs: Long): Boolean
+  fun ingest(
+    record: SxLogRecord,
+    raw: String,
+    receivedAtMs: Long,
+  ): Boolean
 
   /** Called when the board finishes a journal dump (SXEND), resets the "new" counter. */
   fun noteDumpEnd()

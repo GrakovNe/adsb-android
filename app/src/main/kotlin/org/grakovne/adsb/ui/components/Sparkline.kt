@@ -17,7 +17,10 @@ import org.grakovne.adsb.traffic.AltPoint
  * polyline. No axes — the values live in the text tiles around it.
  */
 @Composable
-fun Sparkline(points: List<AltPoint>, modifier: Modifier = Modifier) {
+fun Sparkline(
+  points: List<AltPoint>,
+  modifier: Modifier = Modifier,
+) {
   if (points.size < 2) return
 
   val lineColor = MaterialTheme.colorScheme.primary

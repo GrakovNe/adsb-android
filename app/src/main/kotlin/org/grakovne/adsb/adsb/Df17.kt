@@ -1,13 +1,13 @@
 package org.grakovne.adsb.adsb
 
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.acos
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.round
-import kotlin.math.abs
 
 /**
  * DF17 (Mode S Extended Squitter / ADS-B) decoder.
@@ -28,15 +28,20 @@ object Df17 {
       else -> '#'
     }
 
-  data class Callsign(val typeCode: Long, val ca: Long, val text: String)
+  data class Callsign(
+    val typeCode: Long,
+    val ca: Long,
+    val text: String,
+  )
 
   fun callsign(word: String): Callsign {
     val bits = Bits.toBits(word)
     val tc = Bits.take(bits, 33, 5)
     val ca = Bits.take(bits, 38, 3)
-    val text = buildString {
-      for (i in 0 until 8) append(char(Bits.take(bits, 41 + 6 * i, 6)))
-    }.trimEnd()
+    val text =
+      buildString {
+        for (i in 0 until 8) append(char(Bits.take(bits, 41 + 6 * i, 6)))
+      }.trimEnd()
     return Callsign(tc, ca, text)
   }
 
@@ -78,7 +83,12 @@ object Df17 {
     return floor(v).toInt().coerceIn(1, 59)
   }
 
-  data class Cpr(val latCpr: Double, val lonCpr: Double, val t: Long, val parity: Long)
+  data class Cpr(
+    val latCpr: Double,
+    val lonCpr: Double,
+    val t: Long,
+    val parity: Long,
+  )
 
   fun cprFields(word: String): Cpr {
     val bits = Bits.toBits(word)
@@ -98,7 +108,10 @@ object Df17 {
   )
 
   /** Globally unambiguous position from an even+odd CPR pair (book formulas). */
-  fun globalPosition(evenWord: String, oddWord: String): GlobalPosition? {
+  fun globalPosition(
+    evenWord: String,
+    oddWord: String,
+  ): GlobalPosition? {
     val e = cprFields(evenWord)
     val o = cprFields(oddWord)
     val j = floor(59 * e.latCpr - 60 * o.latCpr + 0.5).toLong()
@@ -208,7 +221,11 @@ object Df17 {
   // ------------------------------------------------------------- status messages
 
   /** TC 28 / BDS 6,1 subtype 1: emergency state + Mode A squawk. */
-  data class AircraftStatus(val subtype: Long, val emergency: Long, val squawk: String)
+  data class AircraftStatus(
+    val subtype: Long,
+    val emergency: Long,
+    val squawk: String,
+  )
 
   fun aircraftStatus(word: String): AircraftStatus? {
     val bits = Bits.toBits(word)
@@ -244,7 +261,15 @@ object Df17 {
       subtype = Bits.take(bits, 38, 2),
       selAltFt = if (altRaw != 0L) (altRaw - 1) * 32 else null,
       selAltSource =
-        if (altRaw != 0L) if (Bits.take(bits, 41, 1) == 1L) "FMS" else "MCP/FCU" else null,
+        if (altRaw != 0L) {
+          if (Bits.take(bits, 41, 1) == 1L) {
+            "FMS"
+          } else {
+            "MCP/FCU"
+          }
+        } else {
+          null
+        },
       qnhMbar = if (qnhRaw != 0L) 800 + (qnhRaw - 1) * 0.8 else null,
       selHeading =
         if (Bits.take(bits, 62, 1) == 1L) Bits.take(bits, 63, 9) * 360.0 / 512 else null,
@@ -324,25 +349,42 @@ object Df17 {
     var cpr: Cpr? = null
 
     when (tc) {
-      1L, 2L, 3L, 4L -> callsign = callsign(word).text.ifBlank { null }
+      1L, 2L, 3L, 4L -> {
+        callsign = callsign(word).text.ifBlank { null }
+      }
+
       // Reserved type code, but the captured frames carry a BDS 0,5-shaped baro
       // altitude with zeroed CPR: an "altitude only" report.
       0L -> {
         altitudeFt = altitudeBaro(word)
         cpr = cprFields(word)
       }
+
       9L, 10L, 11L, 12L, 13L, 14L, 15L, 16L, 17L, 18L -> {
         altitudeFt = altitudeBaro(word)
         cpr = cprFields(word)
       }
-      19L -> velocity = velocity(word)
+
+      19L -> {
+        velocity = velocity(word)
+      }
+
       20L, 21L, 22L -> {
         altitudeM = altitudeGnssMeters(word)
         cpr = cprFields(word)
       }
-      28L -> status = aircraftStatus(word)
-      29L -> target = targetState(word)
-      31L -> op = operationalStatus(word)
+
+      28L -> {
+        status = aircraftStatus(word)
+      }
+
+      29L -> {
+        target = targetState(word)
+      }
+
+      31L -> {
+        op = operationalStatus(word)
+      }
     }
 
     return Frame(
