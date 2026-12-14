@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Pocket ADS-B</string>
+
+    <!-- Connection screen -->
+    <string name="connection_title">Receiver</string>
+    <string name="connection_host">Receiver address</string>
+    <string name="connection_port">Port</string>
+    <string name="connection_auto">Connect on startup</string>
+    <string name="connection_connect">Connect</string>
+    <string name="connection_disconnect">Disconnect</string>
+    <string name="connection_save">Save</string>
+    <string name="status_connected">Connected</string>
+    <string name="status_connecting">Connecting…</string>
+    <string name="status_disconnected">Not connected</string>
+    <string name="status_failed">Connection failed: %1$s</string>
+    <string name="connection_hint">At home the board answers on the home network (APSTA). In the field join its Wi-Fi: T3S3-ADSB.</string>
+    <string name="connection_host_saved">Address saved</string>
+
+    <!-- Traffic screen -->
+    <string name="traffic_title">Traffic</string>
+    <string name="traffic_refresh">Refresh journal</string>
+    <string name="traffic_empty">Nothing caught yet.\nThe receiver sends its journal right after you connect.</string>
+    <string name="traffic_empty_connected">Listening. The journal is empty — fly over the sky and pull to refresh.</string>
+    <string name="traffic_ago_never">not seen yet</string>
+    <string name="traffic_ago_seconds">sec ago</string>
+    <string name="traffic_ago_minutes">min ago</string>
+    <string name="traffic_ago_hours">h ago</string>
+    <string name="traffic_frames">frames</string>
+    <string name="traffic_new">new: %1$d</string>
+
+    <!-- Aircraft screen -->
+    <string name="aircraft_icao">ICAO address</string>
+    <string name="aircraft_callsign">Callsign</string>
+    <string name="aircraft_altitude">Altitude</string>
+    <string name="aircraft_heading">Heading</string>
+    <string name="aircraft_speed">Airspeed</string>
+    <string name="aircraft_vs">Vertical speed</string>
+    <string name="aircraft_squawk">Squawk</string>
+    <string name="aircraft_ap_alt">Autopilot altitude</string>
+    <string name="aircraft_qnh">QNH</string>
+    <string name="aircraft_position">Position</string>
+    <string name="aircraft_frames">Frames</string>
+    <string name="aircraft_first_seen">First seen</string>
+    <string name="aircraft_last_seen">Last seen</string>
+    <string name="aircraft_message_types">Message types</string>
+    <string name="aircraft_altitude_trail">Altitude trail</string>
+    <string name="aircraft_frames_recent">Recent frames</string>
+    <string name="aircraft_no_callsign">callsign not captured</string>
+
+    <!-- Status screen -->
+    <string name="status_title">Receiver health</string>
+    <string name="status_boot_id">Boot id</string>
+    <string name="status_polls">Radio polls</string>
+    <string name="status_bursts">Bursts</string>
+    <string name="status_queue_peak">Queue peak</string>
+    <string name="status_queue_full">Queue full</string>
+    <string name="status_filtered">Filtered</string>
+    <string name="status_deferred">Deferred drops</string>
+    <string name="status_retries">Restarts</string>
+    <string name="status_rearm">Rearm max, µs</string>
+    <string name="status_decoder_ram">Decoder RAM</string>
+    <string name="status_session">This session</string>
+    <string name="status_packets">Packet records</string>
+    <string name="status_noise">Noise records</string>
+    <string name="status_aircraft">Aircraft</string>
+    <string name="status_last_dump">Last dump</string>
+    <string name="status_no_data">No status received yet. Pull refresh after connecting.</string>
+
+    <!-- Units and misc -->
+    <string name="unit_ft">ft</string>
+    <string name="unit_kt">kt</string>
+    <string name="unit_fpm">ft/min</string>
+    <string name="unit_mbar">mbar</string>
+    <string name="back">Back</string>
+</resources>
