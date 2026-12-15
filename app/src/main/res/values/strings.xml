@@ -13,17 +13,17 @@
     <string name="traffic_search_hint">Search callsign or ICAO</string>
     <string name="traffic_search_clear">Clear search</string>
     <string name="traffic_watched_only">Watched only</string>
-    <string name="traffic_refresh">Refresh</string>
-    <string name="traffic_empty">No aircraft yet.\nThe receiver sends its journal right after you connect.</string>
-    <string name="traffic_empty_connected">Listening. Nothing caught yet — fly over the sky.</string>
-    <string name="traffic_empty_search">No aircraft match your search.</string>
-    <string name="traffic_empty_watched">No watched flights in range yet.\nStar an aircraft to watch it.</string>
-    <string name="traffic_ago_never">not seen yet</string>
+    <string name="traffic_empty">Not connected. No aircraft yet.</string>
+    <string name="traffic_empty_connected">Listening. No aircraft in range.</string>
+    <string name="traffic_empty_search">No matches.</string>
+    <string name="traffic_empty_watched">No watched flights in range.</string>
+    <string name="traffic_ago_never">never</string>
     <string name="traffic_ago_seconds">%1$d s ago</string>
     <string name="traffic_ago_minutes">%1$d min ago</string>
     <string name="traffic_ago_hours">%1$d h ago</string>
     <string name="traffic_ago_days">%1$d d ago</string>
     <string name="traffic_ago_previous">previous session</string>
+    <string name="traffic_ago_no_clock">—</string>
     <plurals name="traffic_frames">
         <item quantity="one">%1$d frame</item>
         <item quantity="other">%1$d frames</item>
@@ -47,26 +47,24 @@
     <string name="aircraft_position">Position</string>
     <string name="aircraft_frames">Frames</string>
     <string name="aircraft_unique_words">Unique words</string>
-    <string name="aircraft_first_seen">First seen</string>
     <string name="aircraft_last_seen">Last seen</string>
     <string name="aircraft_message_types">Message types</string>
     <string name="aircraft_altitude_trail">Altitude trail</string>
     <string name="aircraft_frames_recent">Recent frames</string>
     <string name="aircraft_no_callsign">Callsign not captured yet</string>
-    <string name="aircraft_no_position">No position resolved yet</string>
     <string name="aircraft_watch">Watch</string>
     <string name="aircraft_watching">Watching</string>
     <string name="aircraft_share">Share</string>
     <string name="aircraft_show_on_map">Show on map</string>
     <string name="aircraft_details">Details</string>
     <string name="aircraft_emergency">Emergency state</string>
-    <string name="aircraft_frames_empty">No frames stored for this aircraft yet.</string>
-    <string name="aircraft_detail_missing">This aircraft is no longer in the database.</string>
-    <string name="aircraft_altitude_chart_hint">Drag the chart to inspect values</string>
+    <string name="aircraft_frames_empty">No frames stored.</string>
+    <string name="aircraft_detail_missing">Aircraft not in the database.</string>
+    <string name="aircraft_altitude_chart_hint">Drag to inspect.</string>
 
     <!-- Map screen -->
     <string name="map_title">Map</string>
-    <string name="map_empty">No positions yet.\nAircraft appear here once a CPR position pair resolves.</string>
+    <string name="map_empty">No positions yet.</string>
     <string name="map_trail">Trail</string>
     <string name="map_my_position">My location</string>
     <string name="map_follow_selected">Follow selected</string>
@@ -76,16 +74,15 @@
     <string name="stats_messages">Messages</string>
     <string name="stats_aircraft">Aircraft</string>
     <string name="stats_noise">Noise records</string>
-    <string name="stats_session_packets">Packet records this session</string>
+    <string name="stats_session_packets">Packets this session</string>
     <string name="stats_per_hour">Messages per hour</string>
     <string name="stats_by_type">By message type</string>
     <string name="stats_top_aircraft">Most active aircraft</string>
     <string name="stats_receiver_health">Receiver health</string>
-    <string name="stats_empty">No statistics yet.\nConnect to the receiver and let it catch something.</string>
-    <string name="stats_type_tc">TC %1$d</string>
+    <string name="stats_empty">No statistics yet.</string>
     <string name="stats_last_dump">Last journal dump</string>
 
-    <!-- Receiver health (status screen content, now inside Stats) -->
+    <!-- Receiver health (status content inside Stats) -->
     <string name="status_boot_id">Boot id</string>
     <string name="status_polls">Radio polls</string>
     <string name="status_bursts">Bursts</string>
@@ -109,22 +106,24 @@
     <string name="connection_host">Receiver address</string>
     <string name="connection_port">Port</string>
     <string name="connection_auto">Connect on startup</string>
+    <string name="connection_background">Background connection</string>
+    <string name="connection_background_hint">Keep the receiver session while the app is closed.</string>
     <string name="connection_connect">Connect</string>
     <string name="connection_disconnect">Disconnect</string>
-    <string name="connection_hint">At home the board answers on the home network. In the field, join its Wi-Fi access point first.</string>
-    <string name="connection_permission_needed">Android 17+ blocks local network access until it is allowed. Without it the receiver is unreachable.</string>
+    <string name="connection_hint">In the field, join the receiver Wi-Fi AP.</string>
+    <string name="connection_permission_needed">Local network access is blocked until allowed.</string>
     <string name="connection_permission_button">Allow local network</string>
     <string name="connection_host_saved">Address saved</string>
-    <string name="connection_invalid_port">Enter a port between 1 and 65535</string>
+    <string name="connection_invalid_port">Port must be 1-65535.</string>
 
     <!-- Settings: notifications -->
     <string name="settings_notifications">Notifications</string>
     <string name="notify_master">Watched flight alerts</string>
     <string name="notify_detection">Flight detected after absence</string>
     <string name="notify_altitude">Altitude change of 2,000 ft or more</string>
-    <string name="notify_permission_needed">Notifications are blocked. Allow them in system settings to get alerts.</string>
+    <string name="notify_permission_needed">Notifications are blocked.</string>
     <string name="notify_permission_button">Allow notifications</string>
-    <string name="notify_watchlist_empty">No watched flights yet.\nStar an aircraft in Traffic to watch it.</string>
+    <string name="notify_watchlist_empty">No watched flights.</string>
 
     <!-- Settings: appearance -->
     <string name="settings_appearance">Appearance</string>
@@ -135,12 +134,19 @@
     <string name="appearance_black">Black (OLED)</string>
     <string name="appearance_material_you">Material You colors</string>
 
+    <!-- Settings: units -->
+    <string name="settings_units">Units</string>
+    <string name="units_system">Measurement system</string>
+    <string name="units_imperial">Imperial (ft, kt)</string>
+    <string name="units_metric">Metric (m, km/h)</string>
+    <string name="units_hint">Converts altitude, speed and summaries app-wide.</string>
+
     <!-- Settings: data -->
     <string name="settings_data">Data</string>
     <string name="data_export">Export dump as JSON</string>
-    <string name="data_export_hint">Aircraft, frames, positions and your watchlist, as one JSON file.</string>
+    <string name="data_export_hint">One JSON file: aircraft, frames, positions, watchlist.</string>
     <string name="data_clear">Clear traffic</string>
-    <string name="data_clear_hint">Removes stored aircraft and frames. Your watchlist stays; the receiver refills the database on the next dump.</string>
+    <string name="data_clear_hint">Deletes stored aircraft and frames; watchlist stays.</string>
     <string name="data_clear_confirm_title">Clear all traffic?</string>
     <string name="data_clear_confirm">Clear</string>
     <string name="data_clear_cancel">Cancel</string>
@@ -151,19 +157,10 @@
     <!-- Settings: about -->
     <string name="settings_about">About</string>
     <string name="about_version">Version</string>
-    <string name="traffic_ago_no_clock">—</string>
-    <string name="settings_units">Units</string>
-    <string name="units_system">Measurement system</string>
-    <string name="units_imperial">Imperial (ft, kt)</string>
-    <string name="units_metric">Metric (m, km/h)</string>
-    <string name="units_hint">Altitude, vertical speed and speed convert across the whole app: cards, detail, charts and frame summaries.</string>
-    <string name="about_description">A ground station companion for the SX1262 ADS-B receiver. All data stays on your device.</string>
+    <string name="about_description">Ground station companion for the SX1262 ADS-B receiver. Data stays on device.</string>
     <string name="about_licenses">Airline names and countries: OpenFlights airlines database, © Open Database License. Map data © OpenStreetMap contributors via OpenFreeMap.</string>
 
     <!-- Units and misc -->
-    <string name="unit_ft">ft</string>
-    <string name="unit_kt">kt</string>
-    <string name="unit_fpm">ft/min</string>
     <string name="unit_mbar">mbar</string>
     <string name="back">Back</string>
     <string name="close">Close</string>
@@ -188,76 +185,27 @@
     <string name="service_listening_title">Listening for aircraft</string>
     <string name="service_listening_text">Connected to %1$s</string>
     <string name="service_unreachable_title">Receiver unreachable</string>
-    <string name="service_unreachable_text">%1$s — will keep retrying</string>
+    <string name="service_unreachable_text">%1$s — retrying</string>
     <string name="service_idle_text">Not connected</string>
     <string name="service_stop">Stop</string>
 
-    <!-- Help & glossary -->
-    <string name="settings_help">Help &amp; glossary</string>
-    <string name="help_title">Help &amp; glossary</string>
-    <string name="help_intro">Pocket ADS-B folds the frames your receiver board decodes from 1090 MHz ADS-B broadcasts into a live traffic picture. Everything below explains the terms the app uses.</string>
-    <string name="help_section_types">Message types (DF17)</string>
-    <string name="help_section_terms">Aviation terms</string>
-    <string name="help_section_counters">Receiver counters</string>
-    <string name="help_section_data">Data &amp; licences</string>
-
+    <!-- Message-type tooltips: definition first, type code under it -->
     <string name="df17_type_altitude">Altitude report</string>
-    <string name="df17_help_altitude">Type code 0 — a bare barometric altitude reading without a full position packet.</string>
+    <string name="df17_help_altitude">Barometric altitude reading without a full position packet.</string>
     <string name="df17_type_identification">Identification</string>
-    <string name="df17_help_identification">Type codes 1–4 — carry the aircraft callsign (flight number).</string>
+    <string name="df17_help_identification">Carries the aircraft callsign (flight number).</string>
     <string name="df17_type_position">Airborne position</string>
-    <string name="df17_help_position">Type codes 9–18 — barometric altitude plus Compact Position Report coordinates.</string>
+    <string name="df17_help_position">Barometric altitude plus Compact Position Report coordinates.</string>
     <string name="df17_type_velocity">Airborne velocity</string>
-    <string name="df17_help_velocity">Type code 19 — ground speed, track and vertical speed.</string>
+    <string name="df17_help_velocity">Ground speed, track and vertical speed.</string>
     <string name="df17_type_position_gnss">Airborne position (GNSS)</string>
-    <string name="df17_help_position_gnss">Type codes 20–22 — GNSS-derived altitude with position.</string>
+    <string name="df17_help_position_gnss">GNSS-derived altitude with position.</string>
     <string name="df17_type_status">Aircraft status</string>
-    <string name="df17_help_status">Type code 28 — squawk code and special status.</string>
+    <string name="df17_help_status">Squawk code and special status.</string>
     <string name="df17_type_target">Target state</string>
-    <string name="df17_help_target">Type code 29 — autopilot-selected altitude and QNH.</string>
+    <string name="df17_help_target">Autopilot-selected altitude and QNH.</string>
     <string name="df17_type_op">Operational status</string>
-    <string name="df17_help_op">Type code 31 — operational info such as SIL and NACp.</string>
+    <string name="df17_help_op">Operational info such as SIL and NACp.</string>
     <string name="df17_type_other">Other</string>
-    <string name="df17_help_other">A type code this build does not decode in detail.</string>
-
-    <string name="help_term_adsb">ADS-B</string>
-    <string name="help_desc_adsb">Automatic Dependent Surveillance–Broadcast. Aircraft periodically broadcast position, identity and velocity on 1090 MHz; your board decodes it.</string>
-    <string name="help_term_icao24">ICAO 24-bit address</string>
-    <string name="help_desc_icao24">The unique hex identifier of an airframe, shown as the ICAO under each card. It follows the aircraft, not the flight.</string>
-    <string name="help_term_df17">DF17</string>
-    <string name="help_desc_df17">The downlink format ADS-B uses on 1090 MHz. Every frame the app shows is a decoded DF17 message.</string>
-    <string name="help_term_callsign">Callsign</string>
-    <string name="help_desc_callsign">The flight identifier, e.g. SU1234. Its prefix is mapped to an airline with a bundled offline database.</string>
-    <string name="help_term_codes">IATA / ICAO codes</string>
-    <string name="help_desc_codes">Two- and three-letter airline codes (SU / AFL). The offline directory resolves callsign prefixes to these.</string>
-    <string name="help_term_squawk">Squawk</string>
-    <string name="help_desc_squawk">The 4-digit transponder code. 7700 = emergency, 7600 = radio failure, 7500 = unlawful interference.</string>
-    <string name="help_term_qnh">QNH</string>
-    <string name="help_desc_qnh">The barometric pressure setting pilots use to read altitudes; broadcast in target-state messages.</string>
-    <string name="help_term_nacp">NACp / SIL</string>
-    <string name="help_desc_nacp">Navigation accuracy (NACp) and integrity (SIL) level — how trustworthy the reported position is.</string>
-    <string name="help_term_cpr">CPR</string>
-    <string name="help_desc_cpr">Compact Position Report: a compressed latitude/longitude encoding split across even and odd frames.</string>
-
-    <string name="help_counter_bursts">Bursts</string>
-    <string name="help_desc_counter_bursts">Radio capture bursts received from the board.</string>
-    <string name="help_counter_polls">Polls</string>
-    <string name="help_desc_counter_polls">Status requests the app sent to the board.</string>
-    <string name="help_counter_queue_peak">Queue peak</string>
-    <string name="help_desc_counter_queue_peak">Highest number of frames waiting in the capture queue at once.</string>
-    <string name="help_counter_queue_full">Queue full</string>
-    <string name="help_desc_counter_queue_full">Times the capture queue overflowed and frames were dropped.</string>
-    <string name="help_counter_filtered">Filtered</string>
-    <string name="help_desc_counter_filtered">Frames discarded as duplicates or already seen.</string>
-    <string name="help_counter_deferred">Deferred drops</string>
-    <string name="help_desc_counter_deferred">Frames evicted while the decoder was catching up.</string>
-    <string name="help_counter_retries">Retries</string>
-    <string name="help_desc_counter_retries">Channel read retries after a transient socket error.</string>
-    <string name="help_counter_rearm">Rearm max</string>
-    <string name="help_desc_counter_rearm">Longest radio re-arm pause (microseconds) between captures.</string>
-    <string name="help_counter_ram">Decoder RAM</string>
-    <string name="help_desc_counter_ram">RAM reported by the board decoder.</string>
-
-    <string name="help_data_offline">The airline directory ships inside the app and resolves callsigns offline; no network is used for lookups.</string>
-    <string name="help_data_licenses">Airline names and countries come from the OpenFlights airlines database (Open Database License). Maps use OpenFreeMap vector tiles over OpenStreetMap data (© OpenStreetMap contributors).</string>
+    <string name="df17_help_other">Type code not decoded in detail by this build.</string>
 </resources>

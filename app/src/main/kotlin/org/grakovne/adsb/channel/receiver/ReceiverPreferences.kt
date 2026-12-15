@@ -36,6 +36,9 @@ class ReceiverPreferences(
   val notifyOnAltitudeChangeFlow: Flow<Boolean> =
     store.flow(KEY_NOTIFY_ALTITUDE_CHANGE) { it.getBoolean(KEY_NOTIFY_ALTITUDE_CHANGE, false) }
 
+  val backgroundConnectionFlow: Flow<Boolean> =
+    store.flow(KEY_BACKGROUND_CONNECTION) { it.getBoolean(KEY_BACKGROUND_CONNECTION, true) }
+
   val unitSystemFlow: Flow<UnitSystem> =
     store.flow(KEY_UNIT_SYSTEM) {
       it
@@ -80,6 +83,10 @@ class ReceiverPreferences(
 
   fun saveNotifyOnAltitudeChange(enabled: Boolean) = store.putBoolean(KEY_NOTIFY_ALTITUDE_CHANGE, enabled)
 
+  fun getBackgroundConnection(): Boolean = store.getBoolean(KEY_BACKGROUND_CONNECTION, true)
+
+  fun saveBackgroundConnection(enabled: Boolean) = store.putBoolean(KEY_BACKGROUND_CONNECTION, enabled)
+
   fun getUnitSystem(): UnitSystem =
     store
       .getString(KEY_UNIT_SYSTEM, UnitSystem.IMPERIAL.name)
@@ -100,5 +107,6 @@ class ReceiverPreferences(
     private const val KEY_NOTIFY_DETECTION = "notify_on_detection"
     private const val KEY_NOTIFY_ALTITUDE_CHANGE = "notify_on_altitude_change"
     private const val KEY_UNIT_SYSTEM = "unit_system"
+    private const val KEY_BACKGROUND_CONNECTION = "background_connection"
   }
 }

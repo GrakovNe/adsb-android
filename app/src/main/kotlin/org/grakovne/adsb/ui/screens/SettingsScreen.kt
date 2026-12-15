@@ -62,6 +62,7 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
   val savedHost by viewModel.savedHost.collectAsState()
   val savedPort by viewModel.savedPort.collectAsState()
   val autoConnect by viewModel.autoConnect.collectAsState()
+  val backgroundConnection by viewModel.backgroundConnection.collectAsState()
   val connectionState by viewModel.connectionState.collectAsState()
   val watchNotifications by viewModel.watchNotifications.collectAsState()
   val notifyOnDetection by viewModel.notifyOnDetection.collectAsState()
@@ -158,6 +159,17 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
           modifier = Modifier.testTag("autoConnectSwitch"),
         )
       }
+      SwitchRow(
+        label = stringResource(R.string.connection_background),
+        checked = backgroundConnection,
+        onCheckedChange = viewModel::setBackgroundConnection,
+        testTag = "backgroundConnectionSwitch",
+      )
+      Text(
+        text = stringResource(R.string.connection_background_hint),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
       if (isConnected) {
         Button(
           onClick = viewModel::disconnect,

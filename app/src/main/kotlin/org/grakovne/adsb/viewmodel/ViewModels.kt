@@ -234,6 +234,13 @@ class SettingsViewModel
     val autoConnect: StateFlow<Boolean> =
       preferences.autoConnectFlow.stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
+    val backgroundConnection: StateFlow<Boolean> =
+      preferences.backgroundConnectionFlow.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
+    fun setBackgroundConnection(enabled: Boolean) {
+      viewModelScope.launch { preferences.saveBackgroundConnection(enabled) }
+    }
+
     val connectionState: StateFlow<ConnectionState> = channel.state
 
     val watchNotifications: StateFlow<Boolean> =

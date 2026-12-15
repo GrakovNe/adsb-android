@@ -4,10 +4,11 @@ import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import org.grakovne.adsb.channel.receiver.ConnectionState
 import org.grakovne.adsb.channel.receiver.ReceiverChannel
+import org.grakovne.adsb.channel.receiver.ReceiverPreferences
 import org.grakovne.adsb.common.AppScope
 import org.grakovne.adsb.common.RunningComponent
 import javax.inject.Inject
@@ -26,6 +27,7 @@ class ConnectionWatcher
   constructor(
     @AppScope private val scope: CoroutineScope,
     private val channel: ReceiverChannel,
+    private val preferences: ReceiverPreferences,
     @ApplicationContext private val context: Context,
   ) : RunningComponent {
     private var job: Job? = null
@@ -34,14 +36,18 @@ class ConnectionWatcher
       if (job != null) return
       job =
         scope.launch {
-          channel.state.collect { state ->
-            when (state) {
-              is ConnectionState.Connected -> MonitorService.start(context)
+          combine(channel.state, preferences.backgroundConnectionFlow) { state, background ->
+            state to background
+          }.collect { (state, background) ->
+            when {
+              !background -> MonitorService.stop(context)
 
-              ConnectionState.Idle -> MonitorService.stop(context)
+              state is ConnectionState.Connected -> MonitorService.start(context)
+
+              state is ConnectionState.Idle -> MonitorService.stop(context)
 
               // Connecting/Failed: the session is still trying — keep the service.
-              is ConnectionState.Connecting, is ConnectionState.Failed -> Unit
+              else -> Unit
             }
           }
         }

@@ -47,6 +47,7 @@ fun aggregateTypeMix(counts: List<Pair<Long, Int>>): List<TypeMixEntry> =
         label = stringResource(Df17Type.labelRes(typeCode)),
         count = values.sum(),
         infoRes = df17HelpRes(typeCode),
+        detail = "DF17 TC $typeCode",
       )
     }
 
@@ -141,6 +142,8 @@ data class TypeMixEntry(
   val label: String,
   val count: Int,
   val infoRes: Int? = null,
+  /** Technical footnote shown under the definition: message type code. */
+  val detail: String? = null,
 )
 
 /** Horizontal bars for the message-type mix, each row carrying a help tip. */
@@ -152,7 +155,7 @@ fun TypeMixBars(
 ) {
   if (entries.isEmpty()) return
   val max = entries.maxOf { it.count }.coerceAtLeast(1)
-  var infoRes by remember { mutableStateOf<Int?>(null) }
+  var infoEntry by remember { mutableStateOf<TypeMixEntry?>(null) }
   Column(
     modifier = modifier.fillMaxWidth(),
     verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -162,19 +165,33 @@ fun TypeMixBars(
         entry = entry,
         fraction = entry.count.toFloat() / max,
         barColor = barColor,
-        onInfo = { infoRes = it },
+        onInfo = { infoEntry = it },
       )
     }
   }
-  infoRes?.let { res ->
+  val entry = infoEntry
+  if (entry != null && entry.infoRes != null) {
     AlertDialog(
-      onDismissRequest = { infoRes = null },
+      onDismissRequest = { infoEntry = null },
       confirmButton = {
-        TextButton(onClick = { infoRes = null }) {
+        TextButton(onClick = { infoEntry = null }) {
           Text(stringResource(android.R.string.ok))
         }
       },
-      text = { Text(stringResource(res), style = MaterialTheme.typography.bodyMedium) },
+      text = {
+        // Definition first, the technical footnote under it.
+        Column {
+          Text(stringResource(entry.infoRes), style = MaterialTheme.typography.bodyMedium)
+          entry.detail?.let {
+            Text(
+              text = it,
+              style = MaterialTheme.typography.labelSmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              modifier = Modifier.padding(top = 8.dp),
+            )
+          }
+        }
+      },
     )
   }
 }
@@ -184,7 +201,7 @@ private fun Row2(
   entry: TypeMixEntry,
   fraction: Float,
   barColor: Color,
-  onInfo: (Int) -> Unit,
+  onInfo: (TypeMixEntry) -> Unit,
 ) {
   Column(modifier = Modifier.fillMaxWidth()) {
     Row(
@@ -197,9 +214,9 @@ private fun Row2(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.weight(1f, fill = false),
       )
-      entry.infoRes?.let { res ->
+      entry.infoRes?.let {
         IconButton(
-          onClick = { onInfo(res) },
+          onClick = { onInfo(entry) },
           modifier = Modifier.size(28.dp),
         ) {
           Icon(
