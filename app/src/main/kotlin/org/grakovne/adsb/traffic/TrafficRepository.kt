@@ -5,6 +5,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.ClosedReceiveChannelException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -101,6 +102,10 @@ private class PersistItem(
   val wallMs: Long,
   val frame: FrameEntity?,
   val position: PositionEntity?,
+  // Stamped at construction under foldLock: items enqueued before a clear are
+  // skipped after it, items enqueued after it insert. Sampling at batch time
+  // instead let an in-flight item look current and resurrect wiped rows.
+  val generation: Long,
 )
 
 /**
@@ -139,7 +144,7 @@ class TrafficRepository
 
     // Bumped by clearTraffic: a batch received before the wipe must not
     // insert after it, or wiped aircraft resurrect in the database.
-    private var persistGeneration = 0
+    private var persistGeneration = 0L
 
     // Ingest runs on IO now; clear/seed must not mutate the fold underneath it.
     private val foldLock = Mutex()
@@ -234,11 +239,14 @@ class TrafficRepository
         scope.launch {
           // A dead loop freezes ingest forever (the queue suspends when
           // full), so restart it instead of giving up after one failure.
+          var backoff = 1_000L
           while (coroutineContext.isActive) {
             val failure = runCatching { persistLoop() }.exceptionOrNull() ?: break
-            if (failure is CancellationException) throw failure
-            Timber.e(failure, "persist loop died; restarting in 1 s")
-            delay(1_000)
+            if (failure is CancellationException || failure is ClosedReceiveChannelException) break
+            Timber.e(failure, "persist loop died; restarting in $backoff ms")
+            delay(backoff)
+            // A loop that dies on the same fault must not spin at 1 Hz.
+            backoff = minOf(30_000L, backoff * 2)
           }
         }
     }
@@ -313,10 +321,12 @@ class TrafficRepository
       }
       val captured = record.captureMsValue
       // The journal spans boots and the dump replays them mixed; only the
-      // current boot's captures may raise the anchor candidate. Written only
-      // from the ingest coroutine; clearTraffic resets it under foldLock.
-      if (captured != null && record.boot == currentBoot.value && captured > dumpMaxCaptureMs) {
-        dumpMaxCaptureMs = captured
+      // current boot's captures may raise the anchor candidate. Under foldLock
+      // so clearTraffic's reset cannot be overwritten by a pre-wipe capture.
+      foldLock.withLock {
+        if (captured != null && record.boot == currentBoot.value && captured > dumpMaxCaptureMs) {
+          dumpMaxCaptureMs = captured
+        }
       }
 
       val word = record.df17
@@ -353,6 +363,7 @@ class TrafficRepository
           PersistItem(
             aircraft = ac,
             wallMs = wall,
+            generation = persistGeneration,
             frame =
               FrameEntity(
                 icao = frame.icao,
@@ -421,13 +432,13 @@ class TrafficRepository
         while (batch.size < MAX_BATCH) {
           batch.add(persistQueue.tryReceive().getOrNull() ?: break)
         }
-        val generation = persistGeneration
         dbLock.withLock {
-          if (generation != persistGeneration) return@withLock
+          val live = batch.filter { it.generation == persistGeneration }
+          if (live.isEmpty()) return@withLock
           database.withTransaction {
-            batch.mapNotNull { it.frame }.let { if (it.isNotEmpty()) frameDao.insertAll(it) }
-            batch.mapNotNull { it.position }.let { if (it.isNotEmpty()) positionDao.insertAll(it) }
-            batch.groupBy { it.aircraft.icao }.values.forEach { group ->
+            live.mapNotNull { it.frame }.let { if (it.isNotEmpty()) frameDao.insertAll(it) }
+            live.mapNotNull { it.position }.let { if (it.isNotEmpty()) positionDao.insertAll(it) }
+            live.groupBy { it.aircraft.icao }.values.forEach { group ->
               aircraftDao.upsert(group.last().toEntity())
             }
           }
@@ -576,8 +587,10 @@ class TrafficRepository
         frameDao.deleteAll()
         positionDao.deleteAll()
         aircraftDao.deleteAll()
-        persistGeneration++
+        // The bump shares foldLock with the stamping in ingestPacket, so a
+        // batch built before the wipe is always old-generation.
         foldLock.withLock {
+          persistGeneration++
           fold.reset()
           dumpMaxCaptureMs = 0
         }

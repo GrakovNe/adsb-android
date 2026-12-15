@@ -54,10 +54,11 @@ fun MapScreen(
   val positioned = snapshot.aircraft.filter { it.position != null }
   val selectedAircraft = positioned.firstOrNull { it.icao == selected }
 
-  val markers = remember { HashMap<String, Marker>() }
+  // Keyed by context: Marker objects belong to the MapView of their context.
+  val markers = remember(context) { HashMap<String, Marker>() }
   // Keyed by context: drawables inflated from a stale context must not survive it.
   val icons = remember(context) { HashMap<String, android.graphics.drawable.Drawable>() }
-  var fitted by remember { mutableStateOf(false) }
+  var fitted by remember(context) { mutableStateOf(false) }
 
   val mapView =
     remember(context) {
@@ -181,8 +182,12 @@ private fun syncMarkers(
   selected: String?,
   onSelect: (String) -> Unit,
 ) {
-  if (icons.size > MAX_CACHED_ICONS) icons.clear()
   val alive = aircraft.map { it.icao }.toSet()
+  // Evict dead aircraft first; a full clear would thrash near the cap.
+  if (icons.size > MAX_CACHED_ICONS) {
+    icons.keys.filter { it.substringBefore('|') !in alive }.forEach { icons.remove(it) }
+    if (icons.size > MAX_CACHED_ICONS) icons.clear()
+  }
   markers.keys.filter { it !in alive }.forEach { icao ->
     markers.remove(icao)?.let { map.overlays.remove(it) }
   }

@@ -357,4 +357,20 @@ org.grakovne.adsb
   fixes: connected to the real receiver, live traffic with callsigns, 0
   crashes / 0 reboot storms / 0 persist-loop deaths. Blind run 3 in flight;
   stop condition = both reviewers clean in the same run.
-- Next: merge blind run 3 (or close out), final push.
+- 2026-12-15: P9 run 3 merged. Two blind channels completed (the subagent
+  channel proved unreliable on this compute-bound box: first reviewer hung
+  mid-review and was interrupted, retry never scheduled; an independent
+  OpenChamber session worked). Merged findings:
+  - CRITICAL (mine, introduced in the IO fix): Toast inside launch(IO) has no
+    Looper and would crash export/clear; IO work now via withContext, Toast on
+    Main. The acceptance tier could not catch it (SAF dialog not automatable).
+  - MEDIUM: persistGeneration sampled after drain let an in-flight batch look
+    current and resurrect wiped rows; generation is now stamped at construction
+    under foldLock and filtered per item under dbLock, bump inside foldLock.
+  - LOW: restart backoff capped at 30 s and stops on channel close; Failed/
+    Connected carry the failing session's own host; markers/fitted keyed by
+    context; icon cap evicts dead keys instead of thrashing; dumpMaxCaptureMs
+    write under foldLock (honest contract); supervisor stops on
+    ClosedReceiveChannelException instead of dead break.
+  80 unit / 21 integration / 2 acceptance green after the merge.
+- Next: P9 run 4 (stop condition needs a run where both reviewers are clean).

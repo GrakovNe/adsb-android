@@ -185,7 +185,11 @@ class ReceiverChannel
         scope.launch(Dispatchers.IO) {
           var attempt = 0
           while (wantConnected) {
-            _state.value = ConnectionState.Connecting(sessionHost, sessionPort, attempt)
+            // Snapshot the target: a superseding connect() must not rename an
+            // older session's failures with the new host.
+            val attemptHost = sessionHost
+            val attemptPort = sessionPort
+            _state.value = ConnectionState.Connecting(attemptHost, attemptPort, attempt)
             val failure = runCatching { runSession() }.exceptionOrNull()
             if (!wantConnected) {
               // A disconnect racing the session can leave the state at
@@ -195,11 +199,11 @@ class ReceiverChannel
             }
             if (failure is CancellationException) return@launch
             if (failure != null) {
-              Timber.w(failure, "receiver session on $sessionHost:$sessionPort failed")
+              Timber.w(failure, "receiver session on $attemptHost:$attemptPort failed")
               _state.value =
                 ConnectionState.Failed(
-                  sessionHost,
-                  sessionPort,
+                  attemptHost,
+                  attemptPort,
                   failure.describe(),
                 )
             }
@@ -221,6 +225,8 @@ class ReceiverChannel
     }
 
     private suspend fun runSession() {
+      val host = sessionHost
+      val port = sessionPort
       val s = Socket()
       socket = s
       if (socket !== s) {
@@ -230,11 +236,11 @@ class ReceiverChannel
         return
       }
       try {
-        s.connect(InetSocketAddress(sessionHost, sessionPort), CONNECT_TIMEOUT_MS)
+        s.connect(InetSocketAddress(host, port), CONNECT_TIMEOUT_MS)
         s.tcpNoDelay = true
         s.soTimeout = READ_IDLE_TIMEOUT_MS.toInt()
         if (wantConnected) {
-          _state.value = ConnectionState.Connected(sessionHost, sessionPort, System.currentTimeMillis())
+          _state.value = ConnectionState.Connected(host, port, System.currentTimeMillis())
         }
         sendCommand("status")
         sendCommand("dump")
