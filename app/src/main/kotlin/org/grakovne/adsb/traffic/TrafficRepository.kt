@@ -208,7 +208,9 @@ class TrafficRepository
       // (older boots), never a competitor to a fresh anchor: walls persisted
       // through a broken anchor would otherwise outrun the truthful estimate
       // and pin the age at zero.
-      if (stale) return ac.lastSeenWallMs
+      // A wall stored in the future was estimated across a boot boundary by an
+      // older build; it would clamp the age to zero, so treat it as unknown.
+      if (stale) return ac.lastSeenWallMs.takeIf { it <= System.currentTimeMillis() } ?: 0L
       return if (anchorPair != null && ac.lastSeenMs > 0) {
         anchorPair.second - (anchorPair.first - ac.lastSeenMs)
       } else {
@@ -323,7 +325,13 @@ class TrafficRepository
         return
       }
       // Noise, DF11-only or malformed: the fold counts it, the board journal keeps truth.
-      foldLock.withLock { fold.ingest(record, event.raw, event.receivedAtMs) }
+      foldLock.withLock { fold.ingest(record, event.raw, event.receivedAtMs, freshEpoch(record)) }
+    }
+
+    /** A record from a boot the board has already left is an unrelated clock. */
+    private fun freshEpoch(record: SxLogRecord): Boolean {
+      val boot = currentBoot.value
+      return boot == null || record.boot == boot
     }
 
     private suspend fun ingestPacket(
@@ -341,10 +349,12 @@ class TrafficRepository
       // hold the lock and deadlock against clearTraffic.
       val item =
         foldLock.withLock {
-          if (!fold.ingest(record, event.raw, event.receivedAtMs)) return@withLock null
+          val fresh = freshEpoch(record)
+          if (!fold.ingest(record, event.raw, event.receivedAtMs, fresh)) return@withLock null
           val frame = Df17.decode(word) ?: return@withLock null
           val ac = fold.aircraft(frame.icao) ?: return@withLock null
-          val wall = clock.wallFor(captured) ?: 0L
+          // A wall estimated across a boot boundary is fiction; keep it unknown.
+          val wall = if (fresh) clock.wallFor(captured) ?: 0L else 0L
           PersistItem(
             aircraft = ac,
             wallMs = wall,

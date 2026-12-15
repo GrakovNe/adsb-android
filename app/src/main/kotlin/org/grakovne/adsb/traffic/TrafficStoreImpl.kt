@@ -66,6 +66,7 @@ class TrafficStoreImpl
       record: SxLogRecord,
       raw: String,
       receivedAtMs: Long,
+      freshEpoch: Boolean,
     ): Boolean {
       val hash = fnv1a(raw)
       val duplicate = !seenHashes.add(hash)
@@ -95,8 +96,13 @@ class TrafficStoreImpl
       val capturedAt = record.captureMsValue ?: receivedAtMs
       val ac = aircraftByIcao.getOrPut(frame.icao) { MutableAircraft(frame.icao) }
       if (ac.firstSeenMs == 0L) ac.firstSeenMs = capturedAt
-      ac.lastSeenMs = maxOf(ac.lastSeenMs, capturedAt)
-      record.boot?.let { ac.boot = it }
+      // Journal records survive a board reboot on its flash and replay mixed
+      // epochs; an older boot's stamps are an unrelated clock, so they may fill
+      // history but never move the aircraft's last-seen time.
+      if (freshEpoch) {
+        ac.lastSeenMs = maxOf(ac.lastSeenMs, capturedAt)
+        record.boot?.let { ac.boot = it }
+      }
       ac.frameCount++
       ac.uniqueWords.add(word.lowercase())
       ac.tcCounts[frame.typeCode] = (ac.tcCounts[frame.typeCode] ?: 0) + 1

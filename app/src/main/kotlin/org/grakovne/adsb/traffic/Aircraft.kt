@@ -100,11 +100,17 @@ data class TrafficSnapshot(
 interface TrafficStore {
   val snapshot: StateFlow<TrafficSnapshot>
 
-  /** Returns true when the record was new (not seen in an earlier dump). */
+  /**
+   * Returns true when the record was new (not seen in an earlier dump).
+   * [freshEpoch] false marks a record from a different receiver boot: its
+   * monotonic stamps belong to an unrelated epoch and must not redefine the
+   * aircraft's last-seen time.
+   */
   fun ingest(
     record: SxLogRecord,
     raw: String,
     receivedAtMs: Long,
+    freshEpoch: Boolean = true,
   ): Boolean
 
   /** Called when the board finishes a journal dump (SXEND), resets the "new" counter. */
