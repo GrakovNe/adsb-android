@@ -351,4 +351,10 @@ org.grakovne.adsb
   KDoc, T3 icon cache keyed by context + capped. FakeReceiver writes
   synchronised (emit thread vs client loop). Test race closed: restart test
   waits for frameCount==2, not row existence. 80/21/2 green.
-- Next: P9 run 3 (self + blind), stop when both clean.
+- 2026-12-15: P9 run 3: self-review of the run-2 diff clean (generation
+  guard sound under the mutex, supervisor cannot double-run or spin, socket
+  guards leak nothing). Debug-build smoke on the emulator after the run-2
+  fixes: connected to the real receiver, live traffic with callsigns, 0
+  crashes / 0 reboot storms / 0 persist-loop deaths. Blind run 3 in flight;
+  stop condition = both reviewers clean in the same run.
+- Next: merge blind run 3 (or close out), final push.
