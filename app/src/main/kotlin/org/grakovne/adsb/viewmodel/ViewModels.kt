@@ -23,6 +23,8 @@ import org.grakovne.adsb.channel.receiver.ReceiverChannel
 import org.grakovne.adsb.channel.receiver.ReceiverPreferences
 import org.grakovne.adsb.channel.receiver.SxStatus
 import org.grakovne.adsb.common.ColorScheme
+import org.grakovne.adsb.directory.AircraftDirectory
+import org.grakovne.adsb.directory.AircraftIndex
 import org.grakovne.adsb.persistence.entity.PositionEntity
 import org.grakovne.adsb.persistence.entity.SubscriptionEntity
 import org.grakovne.adsb.traffic.Aircraft
@@ -39,6 +41,7 @@ class TrafficViewModel
   constructor(
     private val repository: TrafficRepository,
     private val channel: ReceiverChannel,
+    private val directory: AircraftDirectory,
   ) : ViewModel() {
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query
@@ -54,6 +57,9 @@ class TrafficViewModel
     val stats: StateFlow<ChannelStats> = channel.stats
 
     val connectionState: StateFlow<ConnectionState> = channel.state
+
+    /** Callsign → operator index; emits once the bundled directory has loaded. */
+    val airlineIndex: StateFlow<AircraftIndex> = directory.index
 
     /** The list as the screen shows it: search + watch filter applied. */
     val visibleAircraft: StateFlow<List<Aircraft>> =
@@ -116,9 +122,12 @@ class AircraftDetailViewModel
   @Inject
   constructor(
     private val repository: TrafficRepository,
+    private val directory: AircraftDirectory,
     savedStateHandle: SavedStateHandle,
   ) : ViewModel() {
     private val icao: String = savedStateHandle.get<String>("icao").orEmpty()
+
+    val airlineIndex: StateFlow<AircraftIndex> = directory.index
 
     val detail: StateFlow<AircraftDetail> =
       repository

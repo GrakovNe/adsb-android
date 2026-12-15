@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.launch
 import org.grakovne.adsb.R
+import org.grakovne.adsb.directory.label
 import org.grakovne.adsb.ui.TimeAgo
 import org.grakovne.adsb.ui.components.ChartPoint
 import org.grakovne.adsb.ui.components.InteractiveLineChart
@@ -55,9 +56,11 @@ fun AircraftScreen(
 ) {
   val detail by viewModel.detail.collectAsState()
   val traffic by viewModel.traffic.collectAsState()
+  val airlineIndex by viewModel.airlineIndex.collectAsState()
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   val live = detail.live
+  val airline = airlineIndex.airlineFor(live?.callsign)
   val icao = live?.icao ?: ""
 
   Scaffold(
@@ -74,6 +77,13 @@ fun AircraftScreen(
                 text = icao,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
+            if (airline != null) {
+              Text(
+                text = airline.label(),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
               )
             }
           }

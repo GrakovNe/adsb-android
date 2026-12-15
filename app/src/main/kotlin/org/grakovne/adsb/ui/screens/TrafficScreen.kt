@@ -50,6 +50,7 @@ fun TrafficScreen(
   val query by viewModel.query.collectAsState()
   val watchedOnly by viewModel.watchedOnly.collectAsState()
   val refreshing by viewModel.refreshing.collectAsState()
+  val airlineIndex by viewModel.airlineIndex.collectAsState()
   val context = androidx.compose.ui.platform.LocalContext.current
 
   Column(modifier = Modifier.fillMaxSize().testTag("trafficScreen")) {
@@ -135,6 +136,7 @@ fun TrafficScreen(
             AircraftCard(
               aircraft = ac,
               ageText = TimeAgo.formatAircraft(context, ac, snapshot.boardNowMs),
+              airline = airlineIndex.airlineFor(ac.callsign),
               onClick = { onAircraftClick(ac.icao) },
               onWatchClick = { viewModel.toggleWatch(ac.icao, ac.callsign, ac.watched) },
             )

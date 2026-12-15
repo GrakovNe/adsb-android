@@ -25,6 +25,10 @@ private val LightColorScheme =
     background = LightBackground,
     surface = LightBackground,
     surfaceContainer = Color(0xFFEEEEEE),
+    // Pinned neutrals: the M3 defaults for the higher containers are purple-toned
+    // and would tint data cells against the neutral cards.
+    surfaceContainerHigh = Color(0xFFE3E3E3),
+    surfaceContainerHighest = Color(0xFFDBDBDB),
   )
 
 private val DarkColorScheme =
@@ -35,6 +39,8 @@ private val DarkColorScheme =
     background = Night,
     surface = Night,
     surfaceContainer = DarkSurface,
+    surfaceContainerHigh = Color(0xFF1E252D),
+    surfaceContainerHighest = Color(0xFF242B34),
     tertiaryContainer = Color(0xFF1A1A1A),
   )
 
@@ -46,6 +52,8 @@ private val BlackColorScheme =
     background = Black,
     surface = Black,
     surfaceContainer = Color(0xFF101010),
+    surfaceContainerHigh = Color(0xFF181818),
+    surfaceContainerHighest = Color(0xFF1F1F1F),
     tertiaryContainer = Black,
   )
 

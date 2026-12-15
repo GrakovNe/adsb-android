@@ -14,6 +14,8 @@ import kotlinx.coroutines.test.setMain
 import org.grakovne.adsb.channel.receiver.ChannelStats
 import org.grakovne.adsb.channel.receiver.ConnectionState
 import org.grakovne.adsb.channel.receiver.ReceiverChannel
+import org.grakovne.adsb.directory.AircraftDirectory
+import org.grakovne.adsb.directory.AircraftIndex
 import org.grakovne.adsb.traffic.Aircraft
 import org.grakovne.adsb.traffic.TrafficRepository
 import org.grakovne.adsb.traffic.TrafficSnapshot
@@ -27,6 +29,7 @@ import org.junit.jupiter.api.Test
 class TrafficViewModelTest {
   private val repository = mockk<TrafficRepository>(relaxed = true)
   private val channel = mockk<ReceiverChannel>(relaxed = true)
+  private val directory = mockk<AircraftDirectory>(relaxed = true)
 
   private val ryr = Aircraft(icao = "4B18C7", callsign = "RYR9JW", watched = false)
   private val ezy = Aircraft(icao = "EZY7XS", callsign = "EZY7XS", watched = false)
@@ -42,8 +45,9 @@ class TrafficViewModelTest {
     every { repository.traffic } returns traffic
     every { channel.state } returns MutableStateFlow(ConnectionState.Connected("192.168.1.86", 3333, 0))
     every { channel.stats } returns MutableStateFlow(ChannelStats(lastDumpAtMs = 100L))
+    every { directory.index } returns MutableStateFlow(AircraftIndex.EMPTY)
     coEvery { repository.setWatched(any(), any(), any()) } returns Unit
-    viewModel = TrafficViewModel(repository, channel)
+    viewModel = TrafficViewModel(repository, channel, directory)
   }
 
   @AfterEach
