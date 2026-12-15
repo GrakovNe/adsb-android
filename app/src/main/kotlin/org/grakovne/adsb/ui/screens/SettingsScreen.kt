@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.grakovne.adsb.BuildConfig
 import org.grakovne.adsb.R
@@ -85,7 +86,8 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
   val exportLauncher =
     rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
       if (uri == null) return@rememberLauncherForActivityResult
-      scope.launch {
+      // The dump reads every table; keep it off the main thread.
+      scope.launch(Dispatchers.IO) {
         val result =
           runCatching {
             val json = viewModel.buildDumpJson()
@@ -377,7 +379,7 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
         TextButton(
           onClick = {
             showClearDialog = false
-            scope.launch {
+            scope.launch(Dispatchers.IO) {
               viewModel.clearTraffic()
               Toast.makeText(context, context.getString(R.string.data_cleared), Toast.LENGTH_SHORT).show()
             }
