@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -45,6 +46,8 @@ fun TrafficAgeText(
     text = TimeAgo.formatAircraft(context, aircraft, nowMs),
     style = style,
     color = color,
+    maxLines = 1,
+    overflow = TextOverflow.Ellipsis,
     modifier = modifier,
   )
 }

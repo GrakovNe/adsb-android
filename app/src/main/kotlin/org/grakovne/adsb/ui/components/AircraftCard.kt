@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -192,15 +193,12 @@ fun AircraftCard(
               )
             }
           }
-          Spacer(Modifier.size(4.dp))
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically,
-          ) {
-            CardMeta(aircraft)
-          }
         }
+
+        CardMeta(
+          aircraft,
+          Modifier.widthIn(max = 150.dp).align(Alignment.CenterVertically),
+        )
 
         IconButton(
           onClick = onWatchClick,
@@ -233,11 +231,15 @@ fun AircraftCard(
   }
 }
 
-/** Age and frame count share one meta line. */
+/** Age and frame count share one meta line; it ellipsizes before the title does. */
 @Composable
-private fun CardMeta(aircraft: Aircraft) {
+private fun CardMeta(
+  aircraft: Aircraft,
+  modifier: Modifier = Modifier,
+) {
   val muted = MaterialTheme.colorScheme.onSurfaceVariant
   Row(
+    modifier = modifier,
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(4.dp),
   ) {
@@ -247,6 +249,8 @@ private fun CardMeta(aircraft: Aircraft) {
       text = pluralStringResource(R.plurals.traffic_frames, aircraft.frameCount, aircraft.frameCount),
       style = MaterialTheme.typography.labelSmall,
       color = muted,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
     )
   }
 }
