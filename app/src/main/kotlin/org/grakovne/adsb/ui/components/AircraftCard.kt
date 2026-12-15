@@ -227,17 +227,16 @@ fun AircraftCard(
   }
 }
 
-/** Age and frame count share one meta line; it ellipsizes before the title does. */
+/** Age over frame count, right-aligned; ellipsizes before the title does. */
 @Composable
 private fun CardMeta(
   aircraft: Aircraft,
   modifier: Modifier = Modifier,
 ) {
   val muted = MaterialTheme.colorScheme.onSurfaceVariant
-  Row(
+  Column(
     modifier = modifier,
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(6.dp),
+    horizontalAlignment = Alignment.End,
   ) {
     TrafficAgeText(aircraft)
     Text(
