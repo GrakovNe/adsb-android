@@ -42,7 +42,6 @@ import org.grakovne.adsb.ui.components.StatGrid
 import org.grakovne.adsb.ui.components.TypeMixBars
 import org.grakovne.adsb.ui.components.aggregateTypeMix
 import org.grakovne.adsb.ui.components.formatClockDate
-import org.grakovne.adsb.ui.rememberTickingNow
 import org.grakovne.adsb.viewmodel.AircraftDetailViewModel
 import java.io.File
 import java.util.Locale
@@ -61,7 +60,6 @@ fun AircraftScreen(
   val airlineIndex by viewModel.airlineIndex.collectAsState()
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
-  val nowMs = rememberTickingNow()
   val live = detail.live
   val airline = airlineIndex.airlineFor(live?.callsign)
   val icao = live?.icao ?: ""
@@ -228,7 +226,7 @@ fun AircraftScreen(
             add(stringResource(R.string.aircraft_unique_words) to "${live.uniqueWords}")
             add(
               stringResource(R.string.aircraft_last_seen) to
-                TimeAgo.formatAircraft(context, live, nowMs),
+                TimeAgo.formatAircraft(context, live),
             )
           },
       )

@@ -46,9 +46,12 @@ private val enterTransition: EnterTransition = fadeIn(animationSpec = tween(160)
 
 private val exitTransition: ExitTransition = fadeOut(animationSpec = tween(160))
 
-private val popEnterTransition: EnterTransition = fadeIn(animationSpec = tween(160))
+private val popEnterTransition: EnterTransition = fadeIn(animationSpec = tween(120))
 
-private val popExitTransition: ExitTransition = fadeOut(animationSpec = tween(160))
+// The exiting screen drops out at once: rendering the heavy screen it leaves
+// (detail charts, map) beside the entering one is what made back-navigation
+// stall — the system predictive-back animation waits on these frames.
+private val popExitTransition: ExitTransition = ExitTransition.None
 
 private data class Tab(
   val route: String,
