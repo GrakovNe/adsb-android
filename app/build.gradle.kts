@@ -149,7 +149,7 @@ dependencies {
   implementation(libs.androidx.room.ktx)
   ksp(libs.androidx.room.compiler)
 
-  implementation(libs.osmdroid.android)
+  implementation(libs.maplibre.android)
 
   implementation(libs.kotlinx.serialization.json)
   implementation(libs.kotlinx.coroutines.android)

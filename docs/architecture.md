@@ -104,7 +104,11 @@ ingest backlog saturates, and those drops are counted in `ChannelStats.dropped`.
 ## Known limitations (deliberate)
 
 - No crash reporter (ACRA): field tool, no backend. Noted, not an omission.
-- osmdroid tiles come from the public OSM CDN; no offline tile pack.
+- Map tiles come from OpenFreeMap (MapLibre GL vector tiles over OpenStreetMap
+  data); no offline tile pack, and the attribution renders on the map.
+- Aircraft type / registration by ICAO24 hex is not resolvable offline: no
+  cleanly redistributable hex→type database exists. The bundled offline
+  directory resolves callsign→airline/country only.
 - The board has no wall clock; ages before the first SXCLOCK anchor read as
   board-relative ("N s ago" against board now) or "previous session".
 - Watch notifications fire from the live session only; a watched aircraft that

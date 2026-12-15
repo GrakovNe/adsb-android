@@ -51,8 +51,15 @@ shimmering images, adaptive headings).
       theme container tokens pinned neutral (the uncontrolled M3 surfaceContainerHigh
       was tinting data cells purple against the neutral cards). Verified light +
       dark on emulator. Altitude grouped with thousands separators.
-- [ ] **R3. Map migration.** Replace osmdroid with MapLibre + OpenFreeMap;
+- [x] **R3. Map migration.** Replace osmdroid with MapLibre + OpenFreeMap;
       aircraft markers, trail polyline, tap→detail, lifecycle, attribution.
+      Done: osmdroid fully removed; MapLibre GL Native 11.8.0 + OpenFreeMap
+      "dark" style (no API key, attribution on map). Radar-blip markers tinted
+      by selection, selected trail, fit-to-traffic, lifecycle-aware tile
+      loading, tap-empty→deselect / tap-marker→select. R8 minified build and
+      both device tiers green. NOTE: MapLibre 13.x dropped the Mapbox-compatible
+      annotation API (addOnMarkerClickListener, IconFactory.fromBitmap, public
+      LatLngBounds ctor); 11.8.0 keeps it and is still far newer than osmdroid.
 - [x] **R4. Stats humanisation + help.** Human-readable DF17 type names,
       explained receiver counters, a Help/glossary screen + nav entry, About
       with licences.

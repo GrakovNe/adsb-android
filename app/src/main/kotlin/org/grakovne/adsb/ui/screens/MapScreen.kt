@@ -1,6 +1,9 @@
 package org.grakovne.adsb.ui.screens
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,18 +34,22 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import org.grakovne.adsb.R
+import org.grakovne.adsb.persistence.entity.PositionEntity
 import org.grakovne.adsb.traffic.Aircraft
-import org.grakovne.adsb.ui.TimeAgo
 import org.grakovne.adsb.viewmodel.MapViewModel
-import org.osmdroid.events.MapEventsReceiver
-import org.osmdroid.tileprovider.tilesource.TileSourceFactory
-import org.osmdroid.util.GeoPoint
-import org.osmdroid.views.MapView
-import org.osmdroid.views.overlay.MapEventsOverlay
-import org.osmdroid.views.overlay.Marker
-import org.osmdroid.views.overlay.Polyline
+import org.maplibre.android.annotations.Icon
+import org.maplibre.android.annotations.IconFactory
+import org.maplibre.android.annotations.Marker
+import org.maplibre.android.annotations.MarkerOptions
+import org.maplibre.android.annotations.Polyline
+import org.maplibre.android.annotations.PolylineOptions
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.geometry.LatLngBounds
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapView
 
-/** Aircraft positions on an OpenStreetMap canvas, with the selected one's trail. */
+/** Aircraft positions on an OpenFreeMap vector canvas, with the selected one's trail. */
 @Composable
 fun MapScreen(
   viewModel: MapViewModel,
@@ -54,47 +62,70 @@ fun MapScreen(
   val positioned = snapshot.aircraft.filter { it.position != null }
   val selectedAircraft = positioned.firstOrNull { it.icao == selected }
 
-  // Keyed by context: Marker objects belong to the MapView of their context.
-  val markers = remember(context) { HashMap<String, Marker>() }
-  // Keyed by context: drawables inflated from a stale context must not survive it.
-  val icons = remember(context) { HashMap<String, android.graphics.drawable.Drawable>() }
-  var fitted by remember(context) { mutableStateOf(false) }
+  // MapLibre hands the map back asynchronously; hold it in state so the sync
+  // effect below re-runs once it is ready.
+  var map by remember { mutableStateOf<MapLibreMap?>(null) }
+  val markers = remember { HashMap<String, Marker>() }
+  val icons = remember { HashMap<String, Icon>() }
+  val iconFactory = remember(context) { IconFactory.getInstance(context) }
+  var trailLine by remember { mutableStateOf<Polyline?>(null) }
+  var lastSelected by remember { mutableStateOf<String?>(null) }
+  var fitted by remember { mutableStateOf(false) }
 
   val mapView =
     remember(context) {
       MapView(context).apply {
-        setTileSource(TileSourceFactory.MAPNIK)
-        isTilesScaledToDpi = true
-        zoomController.setVisibility(org.osmdroid.views.CustomZoomButtonsController.Visibility.NEVER)
-        val receiver =
-          object : MapEventsReceiver {
-            override fun singleTapConfirmedHelper(p: org.osmdroid.util.GeoPoint?): Boolean {
-              viewModel.select(null)
-              return true
-            }
-
-            override fun longPressHelper(p: org.osmdroid.util.GeoPoint?): Boolean = false
+        getMapAsync { m ->
+          map = m
+          m.setStyle(STYLE_URL)
+          m.addOnMapClickListener {
+            viewModel.select(null)
+            true
           }
-        overlays.add(0, MapEventsOverlay(receiver))
+          m.setOnMarkerClickListener { marker ->
+            markers.entries
+              .firstOrNull { it.value == marker }
+              ?.key
+              ?.let(viewModel::select)
+            true
+          }
+        }
       }
     }
 
-  // osmdroid only downloads tiles while resumed; without this the map keeps
-  // pulling tiles with the app in the pocket.
-  val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+  // MapLibre only loads tiles while the view is resumed; forward the lifecycle
+  // so the map stops pulling tiles with the app in the pocket.
+  val lifecycleOwner = LocalLifecycleOwner.current
   DisposableEffect(lifecycleOwner, mapView) {
     val observer =
       LifecycleEventObserver { _, event ->
         when (event) {
+          Lifecycle.Event.ON_START -> mapView.onStart()
           Lifecycle.Event.ON_RESUME -> mapView.onResume()
           Lifecycle.Event.ON_PAUSE -> mapView.onPause()
+          Lifecycle.Event.ON_STOP -> mapView.onStop()
+          Lifecycle.Event.ON_DESTROY -> mapView.onDestroy()
           else -> Unit
         }
       }
     lifecycleOwner.lifecycle.addObserver(observer)
-    onDispose {
-      lifecycleOwner.lifecycle.removeObserver(observer)
-      mapView.onDetach()
+    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+  }
+
+  LaunchedEffect(map, positioned, selected, trail) {
+    val m = map ?: return@LaunchedEffect
+    // Selection drives the marker highlight; rebuild markers when it changes so
+    // the chosen aircraft switches to the amber blip.
+    if (selected != lastSelected) {
+      markers.values.forEach { m.removeMarker(it) }
+      markers.clear()
+      lastSelected = selected
+    }
+    syncMarkers(m, positioned, selected, markers, icons, iconFactory)
+    trailLine = syncTrail(m, selected, trail, trailLine)
+    if (!fitted && positioned.isNotEmpty()) {
+      fitted = true
+      fitBounds(m, positioned)
     }
   }
 
@@ -102,22 +133,6 @@ fun MapScreen(
     AndroidView(
       factory = { mapView },
       modifier = Modifier.fillMaxSize(),
-      update = { map ->
-        syncMarkers(map, positioned, markers, icons, selected) { icao -> viewModel.select(icao) }
-        syncTrail(map, selected, trail)
-        if (!fitted && positioned.isNotEmpty()) {
-          fitted = true
-          val points = positioned.mapNotNull { ac -> ac.position?.let { GeoPoint(it.lat, it.lon) } }
-          if (points.isNotEmpty()) {
-            map.zoomToBoundingBox(
-              org.osmdroid.util.BoundingBox
-                .fromGeoPoints(points),
-              false,
-              48,
-            )
-          }
-        }
-      },
     )
 
     if (positioned.isEmpty()) {
@@ -172,84 +187,95 @@ fun MapScreen(
   }
 }
 
-private const val MAX_CACHED_ICONS = 512
+private const val STYLE_URL = "https://tiles.openfreemap.org/styles/dark"
+
+private const val SELECTED_COLOR = "#FFFB8C00"
+private const val NORMAL_COLOR = "#FF039BE5"
+private const val TRAIL_COLOR = "#FF4FC3F7"
 
 private fun syncMarkers(
-  map: MapView,
+  map: MapLibreMap,
   aircraft: List<Aircraft>,
-  markers: HashMap<String, Marker>,
-  icons: HashMap<String, android.graphics.drawable.Drawable>,
   selected: String?,
-  onSelect: (String) -> Unit,
+  markers: HashMap<String, Marker>,
+  icons: HashMap<String, Icon>,
+  iconFactory: IconFactory,
 ) {
-  val alive = aircraft.map { it.icao }.toSet()
-  // Evict dead aircraft first; a full clear would thrash near the cap.
-  if (icons.size > MAX_CACHED_ICONS) {
-    icons.keys.filter { it.substringBefore('|') !in alive }.forEach { icons.remove(it) }
-    if (icons.size > MAX_CACHED_ICONS) icons.clear()
-  }
-  markers.keys.filter { it !in alive }.forEach { icao ->
-    markers.remove(icao)?.let { map.overlays.remove(it) }
-  }
   aircraft.forEach { ac ->
     val pos = ac.position ?: return@forEach
+    val isSelected = ac.icao == selected
     val marker =
       markers.getOrPut(ac.icao) {
-        Marker(map).apply {
-          setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-          map.overlays.add(this)
-        }
+        map.addMarker(
+          MarkerOptions()
+            .position(LatLng(pos.lat, pos.lon))
+            .title(ac.callsign ?: ac.icao)
+            .icon(iconFor(icons, iconFactory, ac.icao, isSelected)),
+        )
       }
-    marker.position = GeoPoint(pos.lat, pos.lon)
-    marker.title = ac.callsign ?: ac.icao
-    // Tinting a fresh drawable per update churned allocations on every
-    // snapshot emission; one drawable per (icao, selection) is enough.
-    marker.icon =
-      icons.getOrPut("${ac.icao}|${ac.icao == selected}") {
-        aircraftMarkerIcon(map.context, ac.icao == selected)
-      }
-    marker.setOnMarkerClickListener { _, _ ->
-      onSelect(ac.icao)
-      true
+    if (marker.position.latitude != pos.lat || marker.position.longitude != pos.lon) {
+      marker.setPosition(LatLng(pos.lat, pos.lon))
+      map.updateMarker(marker)
     }
   }
-  map.invalidate()
 }
 
-private fun aircraftMarkerIcon(
-  context: android.content.Context,
+private fun iconFor(
+  icons: HashMap<String, Icon>,
+  iconFactory: IconFactory,
+  icao: String,
   isSelected: Boolean,
-): android.graphics.drawable.Drawable {
-  val tint =
-    if (isSelected) {
-      Color.parseColor("#FFFB8C00") // amber for the selected aircraft
-    } else {
-      Color.parseColor("#FF039BE5") // radar blue
-    }
-  val drawable =
-    androidx.core.content.ContextCompat
-      .getDrawable(context, android.R.drawable.ic_menu_compass)
-      ?.mutate()
-  drawable?.setColorFilter(tint, android.graphics.PorterDuff.Mode.SRC_IN)
-  return drawable ?: android.graphics.drawable.ColorDrawable(tint)
-}
+): Icon =
+  icons.getOrPut("$icao|$isSelected") {
+    iconFactory.fromBitmap(markerBitmap(if (isSelected) SELECTED_COLOR else NORMAL_COLOR))
+  }
 
 private fun syncTrail(
-  map: MapView,
+  map: MapLibreMap,
   selected: String?,
-  trail: List<org.grakovne.adsb.persistence.entity.PositionEntity>,
+  trail: List<PositionEntity>,
+  existing: Polyline?,
+): Polyline? {
+  existing?.let { map.removePolyline(it) }
+  if (selected == null || trail.size < 2) return null
+  return map.addPolyline(
+    PolylineOptions()
+      .addAll(trail.map { LatLng(it.lat, it.lon) })
+      .color(Color.parseColor(TRAIL_COLOR))
+      .width(3f),
+  )
+}
+
+private fun fitBounds(
+  map: MapLibreMap,
+  aircraft: List<Aircraft>,
 ) {
-  map.overlays.filterIsInstance<Polyline>().forEach { map.overlays.remove(it) }
-  if (selected == null || trail.size < 2) {
-    map.invalidate()
-    return
-  }
-  val polyline =
-    Polyline().apply {
-      setPoints(trail.map { GeoPoint(it.lat, it.lon) })
-      outlinePaint.color = Color.parseColor("#FF4FC3F7")
-      outlinePaint.strokeWidth = 6f
+  val points = aircraft.mapNotNull { ac -> ac.position?.let { LatLng(it.lat, it.lon) } }
+  if (points.isEmpty()) return
+  val bounds = LatLngBounds.fromLatLngs(points)
+  map.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, 96))
+}
+
+/** A radar-blip bitmap: filled dot with a lighter ring, tinted per selection. */
+private fun markerBitmap(hex: String): Bitmap {
+  val size = 48
+  val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+  val canvas = Canvas(bmp)
+  val base = Color.parseColor(hex)
+  val ring =
+    Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      style = Paint.Style.STROKE
+      strokeWidth = size * 0.10f
+      // ~45% alpha via ARGB bitmask; Color.parseColor yields a plain Int.
+      setColor((base and 0x00FFFFFF) or (115 shl 24))
     }
-  map.overlays.add(polyline)
-  map.invalidate()
+  val fill =
+    Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      style = Paint.Style.FILL
+      setColor(base)
+    }
+  val r = size / 2f
+  canvas.drawCircle(r, r, r * 0.62f, ring)
+  canvas.drawCircle(r, r, r * 0.40f, fill)
+  return bmp
 }

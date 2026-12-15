@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.2.0 — design overhaul & offline enrichment
+
+### Traffic & design
+
+- Spacious aircraft card (approved variant B): aircraft glyph, callsign with
+  emergency badge, resolved operator line, live-data cells with icons and
+  climb/descent colour coding, ICAO + frame-count footer, age + watch star.
+- Theme surface-container tokens pinned to neutral neutrals; the M3 default
+  had been tinting the data cells purple against the neutral cards.
+
+### Offline airline directory
+
+- Bundled OpenFlights airlines dump (ODbL) resolved fully offline: callsign
+  prefix → airline + country on the card and the detail header. No network is
+  used for lookups.
+- Type / registration by ICAO24 hex is not available offline (no clean
+  redistributable database); documented as a limitation, not silently dropped.
+
+### Map
+
+- osmdroid replaced with MapLibre GL Native + OpenFreeMap vector tiles (dark
+  style): no API key, attribution on the map, radar-blip markers, selected
+  trail, fit-to-traffic and lifecycle-aware tile loading.
+
+### Stats & help
+
+- DF17 type codes are shown with human-readable names ("Airborne velocity")
+  instead of raw "TC n"; the type mix aggregates under those names.
+- New Help & glossary screen (message types, aviation terms, receiver counters,
+  data licences) reachable from a Settings button.
+
 ## 0.1.0 — from prototype to production app
 
 The raw prototype (manual DI, in-memory state, three tabs) became a complete

@@ -4,9 +4,8 @@ import android.app.Application
 import android.os.StrictMode
 import dagger.hilt.android.HiltAndroidApp
 import org.grakovne.adsb.common.RunningComponent
-import org.osmdroid.config.Configuration
+import org.maplibre.android.MapLibre
 import timber.log.Timber
-import java.io.File
 import javax.inject.Inject
 
 @HiltAndroidApp
@@ -19,7 +18,7 @@ class AdsbApplication : Application() {
       Timber.plant(Timber.DebugTree())
       enableStrictMode()
     }
-    initOsmdroid()
+    MapLibre.getInstance(this)
     runningComponents.forEach { component ->
       runCatching { component.onCreate() }
         .onFailure { Timber.e(it, "Unable to start running component %s", component.javaClass.name) }
@@ -44,16 +43,6 @@ class AdsbApplication : Application() {
         .penaltyLog()
         .build(),
     )
-  }
-
-  /** osmdroid insists on a user agent and a writable cache before any tile loads. */
-  private fun initOsmdroid() {
-    runCatching {
-      val config = Configuration.getInstance()
-      config.userAgentValue = packageName
-      config.osmdroidBasePath = File(cacheDir, "osmdroid")
-      config.osmdroidTileCache = File(cacheDir, "osmdroid/tiles")
-    }.onFailure { Timber.w(it, "osmdroid configuration failed") }
   }
 
   override fun onTerminate() {
