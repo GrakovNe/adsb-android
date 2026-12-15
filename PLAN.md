@@ -188,18 +188,18 @@ org.grakovne.adsb
       5.7.1 + mockk + androidx.test + osmdroid + jacoco; `minified` build type;
       R8 on; Hilt bootstrap (Application, modules, ViewModels, screens);
       AppGraph removed; unit tests green.
-- [ ] P2. Channel protocol v2 (swapped before Room: repository builds on typed
+- [x] P2. Channel protocol v2 (swapped before Room: repository builds on typed
       events): full SX* parser (SXOBS/SXSTATUS/SXCLOCK/SXDF11/SXREADY/SXWIFI/
       SXIMPORT/SXERROR), live ingest, backoff+jitter, idle timeout, network
       callback, boot-change re-dump, command queue; parser unit tests from
       firmware fixtures.
-- [ ] P3. Room layer: entities/DAOs/database v1 + schemas export; pruning;
+- [x] P3. Room layer: entities/DAOs/database v1 + schemas export; pruning;
       TrafficRepository (fold, dedupe (boot,block), snapshot, wall-clock
       estimate); startup backfill from DB; migration/DAO tests.
-- [ ] P4. Foreground service + notifications: FGS specialUse, channels,
+- [x] P4. Foreground service + notifications: FGS specialUse, channels,
       watchlist (subscriptions), WatchNotifier rules, notify settings,
       permission flows (POST_NOTIFICATIONS, FGS start restrictions).
-- [ ] P5. UI overhaul: 4 tabs (Traffic/Map/Stats/Settings); search;
+- [x] P5. UI overhaul: 4 tabs (Traffic/Map/Stats/Settings); search;
       pull-to-refresh; interactive charts; aircraft detail v2 (watch, share,
       charts, frames); map screen (osmdroid + trails); stats screen; settings
       (connection, notifications, appearance, data/export, about); EN strings
@@ -271,4 +271,21 @@ org.grakovne.adsb
 
 ## 9. Progress log
 
-- 2026-12-14: P0 done. Baseline build + tests: (fill after run).
+- 2026-12-14: P0 done. Baseline build + tests green.
+- 2026-12-14: P1 committed+pushed (d3c95e4): Hilt bootstrap, minified type, R8,
+  kotlinter, jacoco, HiltTestRunner.
+- 2026-12-14: P2 committed+pushed (9342c4f): full SX* parser + hardened channel
+  (backoff+jitter, 150s idle timeout, net callback, boot-change backfill) +
+  parser tests from firmware fixtures.
+- 2026-12-14: P3 committed+pushed (f3c3c28): Room v1, TrafficRepository single
+  writer, BoardClock, integration tests.
+- 2026-12-15: P4/P5/P6 code committed+pushed (0882815): FGS MonitorService,
+  WatchRules/WatchNotifier, 4-tab UI (Traffic search+PTR+star, Aircraft detail
+  charts+share, osmdroid Map, Stats, Settings SAF export+clear), values-ru
+  removed, dump-storm fix (re-dump only on Ready/Status/Clock boot change),
+  Room v2 MIGRATION_1_2 (boot column) + migration test, cross-boot ages
+  ("previous session"), seed altitude merge fix. Emulator adsb-dev boots
+  headless; app connects to REAL receiver 192.168.1.86:3333, shows live
+  traffic, 0 reboot storms. connectedDebugAndroidTest: 21 tests, 0 failures.
+- Next: unit tests for DumpBuilder/TrafficViewModel/TimeAgo, :acceptanceTest
+  module, P7 engineering, P8 full smoke, P9 review loop, P10 coverage.
