@@ -40,18 +40,16 @@ import org.grakovne.adsb.viewmodel.SettingsViewModel
 import org.grakovne.adsb.viewmodel.StatsViewModel
 import org.grakovne.adsb.viewmodel.TrafficViewModel
 
-// Cross-fade only: horizontal slides on these heavy screens (the map in
-// particular) made back-navigation visibly stall on this hardware.
-private val enterTransition: EnterTransition = fadeIn(animationSpec = tween(160))
+// A plain cross-fade in both directions. The predictive pop transitions mirror
+// it so the system back animation runs this same fade instead of hanging beside
+// its own window animation.
+private val enterTransition: EnterTransition = fadeIn(animationSpec = tween(200))
 
-private val exitTransition: ExitTransition = fadeOut(animationSpec = tween(160))
+private val exitTransition: ExitTransition = fadeOut(animationSpec = tween(200))
 
-private val popEnterTransition: EnterTransition = fadeIn(animationSpec = tween(120))
+private val popEnterTransition: EnterTransition = fadeIn(animationSpec = tween(200))
 
-// The exiting screen drops out at once: rendering the heavy screen it leaves
-// (detail charts, map) beside the entering one is what made back-navigation
-// stall — the system predictive-back animation waits on these frames.
-private val popExitTransition: ExitTransition = ExitTransition.None
+private val popExitTransition: ExitTransition = fadeOut(animationSpec = tween(200))
 
 private data class Tab(
   val route: String,
@@ -103,6 +101,8 @@ fun AppNavHost(
       exitTransition = { exitTransition },
       popEnterTransition = { popEnterTransition },
       popExitTransition = { popExitTransition },
+      predictivePopEnterTransition = { _ -> popEnterTransition },
+      predictivePopExitTransition = { _ -> popExitTransition },
     ) {
       composable(ROUTE_TRAFFIC) {
         val viewModel: TrafficViewModel = hiltViewModel()
