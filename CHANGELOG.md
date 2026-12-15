@@ -20,16 +20,20 @@
 
 ### Map
 
-- osmdroid replaced with MapLibre GL Native + OpenFreeMap vector tiles (dark
-  style): no API key, attribution on the map, radar-blip markers, selected
-  trail, fit-to-traffic and lifecycle-aware tile loading.
+- osmdroid replaced with MapLibre GL Native + OpenFreeMap vector tiles: no API
+  key, attribution on the map, radar-blip markers, selected trail, fit-to-traffic
+  and lifecycle-aware tile loading. The basemap style follows the app theme
+  (light → positron, dark → dark) instead of a hardcoded dark map.
+- ABI splits: MapLibre ships per-ABI native libs, so each installable APK is now
+  12-16 MB instead of a 46 MB universal; MapLibre's JNI-referenced Java surface
+  is kept unobfuscated so R8 cannot abort the native map at sprite load.
 
 ### Stats & help
 
 - DF17 type codes are shown with human-readable names ("Airborne velocity")
   instead of raw "TC n"; the type mix aggregates under those names.
-- New Help & glossary screen (message types, aviation terms, receiver counters,
-  data licences) reachable from a Settings button.
+- Jargon gets inline help: each message-type row carries an "i" tip that opens
+  that type's definition, rather than a separate glossary screen.
 
 ## 0.1.0 — from prototype to production app
 

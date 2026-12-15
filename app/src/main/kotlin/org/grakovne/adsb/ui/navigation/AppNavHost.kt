@@ -5,8 +5,6 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Flight
@@ -32,7 +30,6 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.navArgument
 import org.grakovne.adsb.R
 import org.grakovne.adsb.ui.screens.AircraftScreen
-import org.grakovne.adsb.ui.screens.HelpScreen
 import org.grakovne.adsb.ui.screens.MapScreen
 import org.grakovne.adsb.ui.screens.SettingsScreen
 import org.grakovne.adsb.ui.screens.StatsScreen
@@ -43,21 +40,15 @@ import org.grakovne.adsb.viewmodel.SettingsViewModel
 import org.grakovne.adsb.viewmodel.StatsViewModel
 import org.grakovne.adsb.viewmodel.TrafficViewModel
 
-private val enterTransition: EnterTransition =
-  slideInHorizontally(initialOffsetX = { it }, animationSpec = tween()) +
-    fadeIn(animationSpec = tween())
+// Cross-fade only: horizontal slides on these heavy screens (the map in
+// particular) made back-navigation visibly stall on this hardware.
+private val enterTransition: EnterTransition = fadeIn(animationSpec = tween(160))
 
-private val exitTransition: ExitTransition =
-  slideOutHorizontally(targetOffsetX = { -it }, animationSpec = tween()) +
-    fadeOut(animationSpec = tween())
+private val exitTransition: ExitTransition = fadeOut(animationSpec = tween(160))
 
-private val popEnterTransition: EnterTransition =
-  slideInHorizontally(initialOffsetX = { -it }, animationSpec = tween()) +
-    fadeIn(animationSpec = tween())
+private val popEnterTransition: EnterTransition = fadeIn(animationSpec = tween(160))
 
-private val popExitTransition: ExitTransition =
-  slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween()) +
-    fadeOut(animationSpec = tween())
+private val popExitTransition: ExitTransition = fadeOut(animationSpec = tween(160))
 
 private data class Tab(
   val route: String,
@@ -147,14 +138,7 @@ fun AppNavHost(
 
       composable(ROUTE_SETTINGS) {
         val viewModel: SettingsViewModel = hiltViewModel()
-        SettingsScreen(
-          viewModel = viewModel,
-          onHelpClick = navigationService::showHelp,
-        )
-      }
-
-      composable(ROUTE_HELP) {
-        HelpScreen(onBack = navigationService::goBack)
+        SettingsScreen(viewModel = viewModel)
       }
 
       composable(

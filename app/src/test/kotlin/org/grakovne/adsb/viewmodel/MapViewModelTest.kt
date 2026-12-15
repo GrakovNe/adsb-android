@@ -10,6 +10,8 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import org.grakovne.adsb.channel.receiver.ReceiverPreferences
+import org.grakovne.adsb.common.ColorScheme
 import org.grakovne.adsb.persistence.entity.PositionEntity
 import org.grakovne.adsb.traffic.TrafficRepository
 import org.grakovne.adsb.traffic.TrafficSnapshot
@@ -21,13 +23,16 @@ import org.junit.jupiter.api.Test
 
 class MapViewModelTest {
   private val repository = mockk<TrafficRepository>()
+  private val preferences = mockk<ReceiverPreferences>()
   private lateinit var viewModel: MapViewModel
 
   @BeforeEach
   fun setUp() {
     Dispatchers.setMain(UnconfinedTestDispatcher())
     every { repository.traffic } returns MutableStateFlow(TrafficSnapshot())
-    viewModel = MapViewModel(repository)
+    every { preferences.colorSchemeFlow } returns MutableStateFlow(ColorScheme.FOLLOW_SYSTEM)
+    every { preferences.getColorScheme() } returns ColorScheme.FOLLOW_SYSTEM
+    viewModel = MapViewModel(repository, preferences)
   }
 
   @AfterEach

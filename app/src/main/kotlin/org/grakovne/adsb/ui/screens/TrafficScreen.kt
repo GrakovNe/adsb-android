@@ -14,7 +14,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.FilterChip
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -36,6 +37,7 @@ import org.grakovne.adsb.channel.receiver.ConnectionState
 import org.grakovne.adsb.ui.TimeAgo
 import org.grakovne.adsb.ui.components.AircraftCard
 import org.grakovne.adsb.ui.components.ConnectionChip
+import org.grakovne.adsb.ui.theme.LevelAmber
 import org.grakovne.adsb.viewmodel.TrafficViewModel
 
 /** The main list: search, watch filter, pull-to-refresh, every aircraft newest first. */
@@ -71,6 +73,16 @@ fun TrafficScreen(
             color = MaterialTheme.colorScheme.primary,
           )
         }
+        IconButton(
+          onClick = { viewModel.setWatchedOnly(!watchedOnly) },
+          modifier = Modifier.testTag("watchedOnlyToggle"),
+        ) {
+          Icon(
+            imageVector = if (watchedOnly) Icons.Filled.Star else Icons.Outlined.StarBorder,
+            contentDescription = stringResource(R.string.traffic_watched_only),
+            tint = if (watchedOnly) LevelAmber else MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
         ConnectionChip(connectionState)
       }
     }
@@ -91,18 +103,6 @@ fun TrafficScreen(
       },
       modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("searchField"),
     )
-
-    Row(
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-      horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-      FilterChip(
-        selected = watchedOnly,
-        onClick = { viewModel.setWatchedOnly(!watchedOnly) },
-        label = { Text(stringResource(R.string.traffic_watched_only)) },
-        modifier = Modifier.testTag("watchedOnlyChip"),
-      )
-    }
 
     PullToRefreshBox(
       isRefreshing = refreshing,

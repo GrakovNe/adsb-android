@@ -57,6 +57,17 @@ android {
     }
   }
 
+  // MapLibre ships native libs per ABI; a universal APK carries all of them
+  // (~46 MB). One APK per ABI keeps each install small.
+  splits {
+    abi {
+      isEnable = true
+      reset()
+      include("arm64-v8a", "armeabi-v7a", "x86_64")
+      isUniversalApk = false
+    }
+  }
+
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_25
     targetCompatibility = JavaVersion.VERSION_25

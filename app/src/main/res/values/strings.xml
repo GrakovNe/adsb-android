@@ -152,6 +152,7 @@
     <string name="settings_about">About</string>
     <string name="about_version">Version</string>
     <string name="about_description">A ground station companion for the SX1262 ADS-B receiver. All data stays on your device.</string>
+    <string name="about_licenses">Airline names and countries: OpenFlights airlines database, © Open Database License. Map data © OpenStreetMap contributors via OpenFreeMap.</string>
 
     <!-- Units and misc -->
     <string name="unit_ft">ft</string>

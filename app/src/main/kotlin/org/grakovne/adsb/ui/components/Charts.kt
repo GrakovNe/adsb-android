@@ -4,24 +4,64 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.HelpOutline
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import org.grakovne.adsb.R
+import org.grakovne.adsb.adsb.Df17Type
 import org.grakovne.adsb.persistence.dao.HourBucket
+
+/** Aggregates per-DF17-type-code frame counts under human-readable names. */
+@Composable
+fun aggregateTypeMix(counts: List<Pair<Long, Int>>): List<TypeMixEntry> =
+  counts
+    .groupBy({ it.first }, { it.second })
+    .entries
+    .sortedByDescending { it.value.sum() }
+    .map { (typeCode, values) ->
+      TypeMixEntry(
+        label = stringResource(Df17Type.labelRes(typeCode)),
+        count = values.sum(),
+        infoRes = df17HelpRes(typeCode),
+      )
+    }
+
+private fun df17HelpRes(typeCode: Long): Int =
+  when (typeCode) {
+    0L -> R.string.df17_help_altitude
+    1L, 2L, 3L, 4L -> R.string.df17_help_identification
+    in 9L..18L -> R.string.df17_help_position
+    19L -> R.string.df17_help_velocity
+    in 20L..22L -> R.string.df17_help_position_gnss
+    28L -> R.string.df17_help_status
+    29L -> R.string.df17_help_target
+    31L -> R.string.df17_help_op
+    else -> R.string.df17_help_other
+  }
 
 /**
  * Messages-per-hour bars. Tap a bar to pin its value; tap again to release.
@@ -96,38 +136,81 @@ fun HourBars(
   }
 }
 
-/** Horizontal bars for the message-type mix. */
+/** One message-type bar: label, count and an optional "what is this" help. */
+data class TypeMixEntry(
+  val label: String,
+  val count: Int,
+  val infoRes: Int? = null,
+)
+
+/** Horizontal bars for the message-type mix, each row carrying a help tip. */
 @Composable
 fun TypeMixBars(
-  entries: List<Pair<String, Int>>,
+  entries: List<TypeMixEntry>,
   modifier: Modifier = Modifier,
   barColor: Color = MaterialTheme.colorScheme.tertiary,
 ) {
   if (entries.isEmpty()) return
-  val max = entries.maxOf { it.second }.coerceAtLeast(1)
+  val max = entries.maxOf { it.count }.coerceAtLeast(1)
+  var infoRes by remember { mutableStateOf<Int?>(null) }
   Column(
     modifier = modifier.fillMaxWidth(),
     verticalArrangement = Arrangement.spacedBy(6.dp),
   ) {
-    entries.forEach { (label, count) ->
-      Row2(label = label, count = count, fraction = count.toFloat() / max, barColor = barColor)
+    entries.forEach { entry ->
+      Row2(
+        entry = entry,
+        fraction = entry.count.toFloat() / max,
+        barColor = barColor,
+        onInfo = { infoRes = it },
+      )
     }
+  }
+  infoRes?.let { res ->
+    AlertDialog(
+      onDismissRequest = { infoRes = null },
+      confirmButton = {
+        TextButton(onClick = { infoRes = null }) {
+          Text(stringResource(android.R.string.ok))
+        }
+      },
+      text = { Text(stringResource(res), style = MaterialTheme.typography.bodyMedium) },
+    )
   }
 }
 
 @Composable
 private fun Row2(
-  label: String,
-  count: Int,
+  entry: TypeMixEntry,
   fraction: Float,
   barColor: Color,
+  onInfo: (Int) -> Unit,
 ) {
   Column(modifier = Modifier.fillMaxWidth()) {
-    Text(
-      text = "$label · $count",
-      style = MaterialTheme.typography.labelMedium,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    Row(
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+      Text(
+        text = "${entry.label} · ${entry.count}",
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.weight(1f, fill = false),
+      )
+      entry.infoRes?.let { res ->
+        IconButton(
+          onClick = { onInfo(res) },
+          modifier = Modifier.size(28.dp),
+        ) {
+          Icon(
+            imageVector = Icons.Outlined.HelpOutline,
+            contentDescription = entry.label,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(16.dp),
+          )
+        }
+      }
+    }
     Canvas(
       modifier =
         Modifier

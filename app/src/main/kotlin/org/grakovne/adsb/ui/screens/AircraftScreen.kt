@@ -40,6 +40,7 @@ import org.grakovne.adsb.ui.components.ChartPoint
 import org.grakovne.adsb.ui.components.InteractiveLineChart
 import org.grakovne.adsb.ui.components.StatGrid
 import org.grakovne.adsb.ui.components.TypeMixBars
+import org.grakovne.adsb.ui.components.aggregateTypeMix
 import org.grakovne.adsb.ui.components.formatClockDate
 import org.grakovne.adsb.viewmodel.AircraftDetailViewModel
 import java.io.File
@@ -77,13 +78,6 @@ fun AircraftScreen(
                 text = icao,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-              )
-            }
-            if (airline != null) {
-              Text(
-                text = airline.label(),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.primary,
               )
             }
           }
@@ -144,6 +138,14 @@ fun AircraftScreen(
           .padding(16.dp),
       verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+      airline?.let {
+        Text(
+          text = it.label(),
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.primary,
+        )
+      }
+
       if (live.callsign == null) {
         Text(
           text = stringResource(R.string.aircraft_no_callsign),
@@ -152,26 +154,28 @@ fun AircraftScreen(
         )
       }
 
-      // Altitude trail, scrubable.
-      Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-          text = stringResource(R.string.aircraft_altitude_trail),
-          style = MaterialTheme.typography.titleMedium,
-        )
-        InteractiveLineChart(
-          points =
-            detail.altitudeTrail.map {
-              ChartPoint(xMs = if (it.wallMs > 0) it.wallMs else it.capturedMs, y = (it.altitudeFt ?: 0).toDouble())
-            },
-          formatValue = { "${it.roundToLong()} ft" },
-          formatTime = ::formatClockDate,
-        )
-        live.altitudeRange?.let { (min, max) ->
+      // Altitude trail, scrubable; hidden until there are two samples to draw.
+      if (detail.altitudeTrail.size >= 2) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
           Text(
-            text = "$min…$max ${stringResource(R.string.unit_ft)}",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            text = stringResource(R.string.aircraft_altitude_trail),
+            style = MaterialTheme.typography.titleMedium,
           )
+          InteractiveLineChart(
+            points =
+              detail.altitudeTrail.map {
+                ChartPoint(xMs = if (it.wallMs > 0) it.wallMs else it.capturedMs, y = (it.altitudeFt ?: 0).toDouble())
+              },
+            formatValue = { "${it.roundToLong()} ft" },
+            formatTime = ::formatClockDate,
+          )
+          live.altitudeRange?.let { (min, max) ->
+            Text(
+              text = "$min…$max ${stringResource(R.string.unit_ft)}",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
         }
       }
 
@@ -244,12 +248,13 @@ fun AircraftScreen(
         )
         TypeMixBars(
           entries =
-            detail.recentFrames
-              .groupingBy { it.typeCode }
-              .eachCount()
-              .entries
-              .sortedBy { it.key }
-              .map { (tc, count) -> stringResource(R.string.stats_type_tc, tc) to count },
+            aggregateTypeMix(
+              detail.recentFrames
+                .groupingBy { it.typeCode }
+                .eachCount()
+                .entries
+                .map { it.key to it.value },
+            ),
         )
       }
 

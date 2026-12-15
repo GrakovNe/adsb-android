@@ -4,7 +4,6 @@ const val ROUTE_TRAFFIC = "traffic_screen"
 const val ROUTE_MAP = "map_screen"
 const val ROUTE_STATS = "stats_screen"
 const val ROUTE_SETTINGS = "settings_screen"
-const val ROUTE_HELP = "help_screen"
 const val ROUTE_AIRCRAFT = "aircraft_screen"
 
 const val ARG_ICAO = "icao"

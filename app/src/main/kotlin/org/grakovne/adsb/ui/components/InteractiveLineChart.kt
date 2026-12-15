@@ -17,6 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
@@ -49,7 +51,7 @@ fun InteractiveLineChart(
 ) {
   if (points.size < 2) {
     Text(
-      text = "—",
+      text = "No altitude history yet",
       style = MaterialTheme.typography.bodySmall,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
       modifier = modifier.padding(8.dp),
@@ -96,10 +98,20 @@ private fun DrawScope.drawChart(
   focusIndex: Int,
   lineColor: Color,
 ) {
-  val minX = points.first().xMs.toDouble()
-  val maxX = points.last().xMs.toDouble()
-  var minY = points.minOf { it.y }
-  var maxY = points.maxOf { it.y }
+  // The stored trail is not guaranteed ascending in time; sort and collapse
+  // duplicate timestamps so a replay cannot draw doubled or backwards segments.
+  val cleaned = ArrayList<ChartPoint>(points.size)
+  points.sortedBy { it.xMs }.forEach { p ->
+    val last = cleaned.lastOrNull()
+    if (last != null && last.xMs == p.xMs) cleaned[cleaned.lastIndex] = p else cleaned.add(p)
+  }
+  if (cleaned.size < 2) return
+  val focus = cleaned[focusIndex.coerceIn(0, cleaned.lastIndex)]
+
+  val minX = cleaned.first().xMs.toDouble()
+  val maxX = cleaned.last().xMs.toDouble()
+  var minY = cleaned.minOf { it.y }
+  var maxY = cleaned.maxOf { it.y }
   if (minY == maxY) {
     minY -= 1
     maxY += 1
@@ -113,19 +125,27 @@ private fun DrawScope.drawChart(
   fun py(y: Double): Float = (size.height - ((y - minY) / (maxY - minY) * size.height)).toFloat()
 
   val area = Path()
-  area.moveTo(px(points.first().xMs.toDouble()), size.height)
-  points.forEach { area.lineTo(px(it.xMs.toDouble()), py(it.y)) }
-  area.lineTo(px(points.last().xMs.toDouble()), size.height)
+  area.moveTo(px(cleaned.first().xMs.toDouble()), size.height)
+  cleaned.forEach { area.lineTo(px(it.xMs.toDouble()), py(it.y)) }
+  area.lineTo(px(cleaned.last().xMs.toDouble()), size.height)
   area.close()
   drawPath(area, lineColor.copy(alpha = 0.15f))
 
   val line = Path()
-  points.forEachIndexed { i, p ->
+  cleaned.forEachIndexed { i, p ->
     if (i == 0) line.moveTo(px(p.xMs.toDouble()), py(p.y)) else line.lineTo(px(p.xMs.toDouble()), py(p.y))
   }
-  drawPath(line, lineColor, style = Stroke(width = 4f))
+  drawPath(
+    line,
+    lineColor,
+    style =
+      Stroke(
+        width = with(density) { 2.5.dp.toPx() },
+        cap = StrokeCap.Round,
+        join = StrokeJoin.Round,
+      ),
+  )
 
-  val focus = points[focusIndex]
   val focusCenter = Offset(px(focus.xMs.toDouble()), py(focus.y))
   drawCircle(color = lineColor, radius = 10f, center = focusCenter, alpha = 0.35f)
   drawCircle(color = lineColor, radius = 5f, center = focusCenter)

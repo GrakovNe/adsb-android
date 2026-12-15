@@ -69,9 +69,29 @@ shimmering images, adaptive headings).
       from a Settings "Help & glossary" button; ROUTE_HELP + showHelp() wired.
       Verified on emulator: Stats shows "Altitude report · 66" etc., Help renders
       all sections. ODbL/OSM attribution lives in the Help data section.
-- [ ] **R5. Verify & ship.** All tiers green, lint, `formatKotlin`, emulator
+- [x] **R5. Verify & ship.** All tiers green, lint, `formatKotlin`, emulator
       smoke + screenshots of every screen, CHANGELOG + `docs/architecture.md`
       update (map provider, offline DB, limitations), commit+push per phase.
+- [x] **R6. Feedback polish pass (user screenshots, 2026-12-15).**
+      - Altitude-trail chart: sort + collapse duplicate timestamps (the stored
+        trail is not time-ascending, which drew doubled/backwards segments and a
+        fill that did not follow the line); round joins; hide the whole section
+        below two samples instead of drawing an empty canvas.
+      - Detail TopAppBar: two-line title (callsign + ICAO); the operator moved
+        into the body — a three-line title overflowed the fixed-height bar.
+      - Traffic: "Watched only" chip row replaced by a star toggle in the header.
+      - Navigation: horizontal slide transitions replaced with cross-fade; the
+        slide made back-navigation visibly stall on the heavy map screen.
+      - Map basemap now follows the theme (positron light / dark) instead of
+        being hardcoded dark.
+      - Help is no longer a separate glossary screen; each message-type row
+        carries an "i" tip opening that type's definition. HelpScreen, ROUTE_HELP
+        and the Settings button removed.
+      - Detail "Message types" humanized via the shared aggregateTypeMix.
+      - Minified APK: ABI splits (MapLibre ships per-ABI native libs) cut it from
+        46 MB to 12-16 MB; added MapLibre JNI keep rules because R8 renaming the
+        SDK's Java callbacks aborted libmaplibre.so on sprite load (minified-only
+        crash the acceptance tier caught).
 
 ## Progress log
 

@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +35,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import org.grakovne.adsb.R
+import org.grakovne.adsb.common.ColorScheme
 import org.grakovne.adsb.persistence.entity.PositionEntity
 import org.grakovne.adsb.traffic.Aircraft
 import org.grakovne.adsb.viewmodel.MapViewModel
@@ -58,9 +60,17 @@ fun MapScreen(
   val snapshot by viewModel.snapshot.collectAsState()
   val selected by viewModel.selectedIcao.collectAsState()
   val trail by viewModel.selectedTrail.collectAsState()
+  val scheme by viewModel.colorScheme.collectAsState()
   val context = LocalContext.current
   val positioned = snapshot.aircraft.filter { it.position != null }
   val selectedAircraft = positioned.firstOrNull { it.icao == selected }
+  // The basemap follows the app theme so a light app never shows a black map.
+  val isDark =
+    when (scheme) {
+      ColorScheme.DARK, ColorScheme.BLACK -> true
+      ColorScheme.LIGHT -> false
+      ColorScheme.FOLLOW_SYSTEM -> isSystemInDarkTheme()
+    }
 
   // MapLibre hands the map back asynchronously; hold it in state so the sync
   // effect below re-runs once it is ready.
@@ -77,7 +87,6 @@ fun MapScreen(
       MapView(context).apply {
         getMapAsync { m ->
           map = m
-          m.setStyle(STYLE_URL)
           m.addOnMapClickListener {
             viewModel.select(null)
             true
@@ -110,6 +119,10 @@ fun MapScreen(
       }
     lifecycleOwner.lifecycle.addObserver(observer)
     onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+  }
+
+  LaunchedEffect(map, isDark) {
+    map?.setStyle(if (isDark) STYLE_DARK else STYLE_LIGHT)
   }
 
   LaunchedEffect(map, positioned, selected, trail) {
@@ -187,7 +200,8 @@ fun MapScreen(
   }
 }
 
-private const val STYLE_URL = "https://tiles.openfreemap.org/styles/dark"
+private const val STYLE_DARK = "https://tiles.openfreemap.org/styles/dark"
+private const val STYLE_LIGHT = "https://tiles.openfreemap.org/styles/positron"
 
 private const val SELECTED_COLOR = "#FFFB8C00"
 private const val NORMAL_COLOR = "#FF039BE5"

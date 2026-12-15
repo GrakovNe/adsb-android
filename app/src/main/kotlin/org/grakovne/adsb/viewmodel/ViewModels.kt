@@ -152,8 +152,16 @@ class MapViewModel
   @Inject
   constructor(
     private val repository: TrafficRepository,
+    private val preferences: ReceiverPreferences,
   ) : ViewModel() {
     val snapshot: StateFlow<TrafficSnapshot> = repository.traffic
+
+    val colorScheme: StateFlow<ColorScheme> =
+      preferences.colorSchemeFlow.stateIn(
+        viewModelScope,
+        SharingStarted.Eagerly,
+        preferences.getColorScheme(),
+      )
 
     private val selected = MutableStateFlow<String?>(null)
 
