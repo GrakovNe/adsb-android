@@ -53,9 +53,15 @@ shimmering images, adaptive headings).
       dark on emulator. Altitude grouped with thousands separators.
 - [ ] **R3. Map migration.** Replace osmdroid with MapLibre + OpenFreeMap;
       aircraft markers, trail polyline, tap→detail, lifecycle, attribution.
-- [ ] **R4. Stats humanisation + help.** Human-readable DF17 type names,
+- [x] **R4. Stats humanisation + help.** Human-readable DF17 type names,
       explained receiver counters, a Help/glossary screen + nav entry, About
       with licences.
+      Done: `adsb/Df17Type.kt` maps type codes to friendly names; StatsScreen
+      aggregates typeMix under those names (no more "TC n"); new `HelpScreen`
+      (message types, aviation terms, receiver counters, data & licences) reached
+      from a Settings "Help & glossary" button; ROUTE_HELP + showHelp() wired.
+      Verified on emulator: Stats shows "Altitude report · 66" etc., Help renders
+      all sections. ODbL/OSM attribution lives in the Help data section.
 - [ ] **R5. Verify & ship.** All tiers green, lint, `formatKotlin`, emulator
       smoke + screenshots of every screen, CHANGELOG + `docs/architecture.md`
       update (map provider, offline DB, limitations), commit+push per phase.

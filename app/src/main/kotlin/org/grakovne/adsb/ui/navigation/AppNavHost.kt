@@ -32,6 +32,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.navArgument
 import org.grakovne.adsb.R
 import org.grakovne.adsb.ui.screens.AircraftScreen
+import org.grakovne.adsb.ui.screens.HelpScreen
 import org.grakovne.adsb.ui.screens.MapScreen
 import org.grakovne.adsb.ui.screens.SettingsScreen
 import org.grakovne.adsb.ui.screens.StatsScreen
@@ -146,7 +147,14 @@ fun AppNavHost(
 
       composable(ROUTE_SETTINGS) {
         val viewModel: SettingsViewModel = hiltViewModel()
-        SettingsScreen(viewModel = viewModel)
+        SettingsScreen(
+          viewModel = viewModel,
+          onHelpClick = navigationService::showHelp,
+        )
+      }
+
+      composable(ROUTE_HELP) {
+        HelpScreen(onBack = navigationService::goBack)
       }
 
       composable(

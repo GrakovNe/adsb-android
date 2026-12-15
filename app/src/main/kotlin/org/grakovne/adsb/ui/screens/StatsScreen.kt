@@ -20,6 +20,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import org.grakovne.adsb.R
+import org.grakovne.adsb.adsb.Df17Type
+import org.grakovne.adsb.persistence.dao.TypeCount
 import org.grakovne.adsb.ui.components.ConnectionChip
 import org.grakovne.adsb.ui.components.HourBars
 import org.grakovne.adsb.ui.components.StatGrid
@@ -76,12 +78,7 @@ fun StatsScreen(viewModel: StatsViewModel) {
           text = stringResource(R.string.stats_by_type),
           style = MaterialTheme.typography.titleMedium,
         )
-        TypeMixBars(
-          entries =
-            stats.typeMix.map { entry ->
-              stringResource(R.string.stats_type_tc, entry.typeCode) to entry.count
-            },
-        )
+        TypeMixBars(entries = typeMixEntries(stats.typeMix))
       }
 
       if (stats.topAircraft.isNotEmpty()) {
@@ -151,3 +148,12 @@ fun StatsScreen(viewModel: StatsViewModel) {
     }
   }
 }
+
+/** Aggregate per-type-code frame counts under human-readable DF17 names. */
+@Composable
+private fun typeMixEntries(typeMix: List<TypeCount>): List<Pair<String, Int>> =
+  typeMix
+    .groupBy({ Df17Type.labelRes(it.typeCode) }, { it.count })
+    .entries
+    .sortedByDescending { it.value.sum() }
+    .map { (res, counts) -> stringResource(res) to counts.sum() }

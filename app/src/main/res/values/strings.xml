@@ -184,4 +184,73 @@
     <string name="service_unreachable_text">%1$s — will keep retrying</string>
     <string name="service_idle_text">Not connected</string>
     <string name="service_stop">Stop</string>
+
+    <!-- Help & glossary -->
+    <string name="settings_help">Help &amp; glossary</string>
+    <string name="help_title">Help &amp; glossary</string>
+    <string name="help_intro">Pocket ADS-B folds the frames your receiver board decodes from 1090 MHz ADS-B broadcasts into a live traffic picture. Everything below explains the terms the app uses.</string>
+    <string name="help_section_types">Message types (DF17)</string>
+    <string name="help_section_terms">Aviation terms</string>
+    <string name="help_section_counters">Receiver counters</string>
+    <string name="help_section_data">Data &amp; licences</string>
+
+    <string name="df17_type_altitude">Altitude report</string>
+    <string name="df17_help_altitude">Type code 0 — a bare barometric altitude reading without a full position packet.</string>
+    <string name="df17_type_identification">Identification</string>
+    <string name="df17_help_identification">Type codes 1–4 — carry the aircraft callsign (flight number).</string>
+    <string name="df17_type_position">Airborne position</string>
+    <string name="df17_help_position">Type codes 9–18 — barometric altitude plus Compact Position Report coordinates.</string>
+    <string name="df17_type_velocity">Airborne velocity</string>
+    <string name="df17_help_velocity">Type code 19 — ground speed, track and vertical speed.</string>
+    <string name="df17_type_position_gnss">Airborne position (GNSS)</string>
+    <string name="df17_help_position_gnss">Type codes 20–22 — GNSS-derived altitude with position.</string>
+    <string name="df17_type_status">Aircraft status</string>
+    <string name="df17_help_status">Type code 28 — squawk code and special status.</string>
+    <string name="df17_type_target">Target state</string>
+    <string name="df17_help_target">Type code 29 — autopilot-selected altitude and QNH.</string>
+    <string name="df17_type_op">Operational status</string>
+    <string name="df17_help_op">Type code 31 — operational info such as SIL and NACp.</string>
+    <string name="df17_type_other">Other</string>
+    <string name="df17_help_other">A type code this build does not decode in detail.</string>
+
+    <string name="help_term_adsb">ADS-B</string>
+    <string name="help_desc_adsb">Automatic Dependent Surveillance–Broadcast. Aircraft periodically broadcast position, identity and velocity on 1090 MHz; your board decodes it.</string>
+    <string name="help_term_icao24">ICAO 24-bit address</string>
+    <string name="help_desc_icao24">The unique hex identifier of an airframe, shown as the ICAO under each card. It follows the aircraft, not the flight.</string>
+    <string name="help_term_df17">DF17</string>
+    <string name="help_desc_df17">The downlink format ADS-B uses on 1090 MHz. Every frame the app shows is a decoded DF17 message.</string>
+    <string name="help_term_callsign">Callsign</string>
+    <string name="help_desc_callsign">The flight identifier, e.g. SU1234. Its prefix is mapped to an airline with a bundled offline database.</string>
+    <string name="help_term_codes">IATA / ICAO codes</string>
+    <string name="help_desc_codes">Two- and three-letter airline codes (SU / AFL). The offline directory resolves callsign prefixes to these.</string>
+    <string name="help_term_squawk">Squawk</string>
+    <string name="help_desc_squawk">The 4-digit transponder code. 7700 = emergency, 7600 = radio failure, 7500 = unlawful interference.</string>
+    <string name="help_term_qnh">QNH</string>
+    <string name="help_desc_qnh">The barometric pressure setting pilots use to read altitudes; broadcast in target-state messages.</string>
+    <string name="help_term_nacp">NACp / SIL</string>
+    <string name="help_desc_nacp">Navigation accuracy (NACp) and integrity (SIL) level — how trustworthy the reported position is.</string>
+    <string name="help_term_cpr">CPR</string>
+    <string name="help_desc_cpr">Compact Position Report: a compressed latitude/longitude encoding split across even and odd frames.</string>
+
+    <string name="help_counter_bursts">Bursts</string>
+    <string name="help_desc_counter_bursts">Radio capture bursts received from the board.</string>
+    <string name="help_counter_polls">Polls</string>
+    <string name="help_desc_counter_polls">Status requests the app sent to the board.</string>
+    <string name="help_counter_queue_peak">Queue peak</string>
+    <string name="help_desc_counter_queue_peak">Highest number of frames waiting in the capture queue at once.</string>
+    <string name="help_counter_queue_full">Queue full</string>
+    <string name="help_desc_counter_queue_full">Times the capture queue overflowed and frames were dropped.</string>
+    <string name="help_counter_filtered">Filtered</string>
+    <string name="help_desc_counter_filtered">Frames discarded as duplicates or already seen.</string>
+    <string name="help_counter_deferred">Deferred drops</string>
+    <string name="help_desc_counter_deferred">Frames evicted while the decoder was catching up.</string>
+    <string name="help_counter_retries">Retries</string>
+    <string name="help_desc_counter_retries">Channel read retries after a transient socket error.</string>
+    <string name="help_counter_rearm">Rearm max</string>
+    <string name="help_desc_counter_rearm">Longest radio re-arm pause (microseconds) between captures.</string>
+    <string name="help_counter_ram">Decoder RAM</string>
+    <string name="help_desc_counter_ram">RAM reported by the board decoder.</string>
+
+    <string name="help_data_offline">The airline directory ships inside the app and resolves callsigns offline; no network is used for lookups.</string>
+    <string name="help_data_licenses">Airline names and countries come from the OpenFlights airlines database (Open Database License). Maps use OpenFreeMap vector tiles over OpenStreetMap data (© OpenStreetMap contributors).</string>
 </resources>

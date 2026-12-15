@@ -54,7 +54,10 @@ import org.grakovne.adsb.viewmodel.SettingsViewModel
 /** Receiver, notifications, appearance and data — everything the user configures. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel) {
+fun SettingsScreen(
+  viewModel: SettingsViewModel,
+  onHelpClick: () -> Unit,
+) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
 
@@ -371,6 +374,12 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
+      OutlinedButton(
+        onClick = onHelpClick,
+        modifier = Modifier.testTag("helpButton").padding(top = 8.dp),
+      ) {
+        Text(stringResource(R.string.settings_help))
+      }
     }
   }
 

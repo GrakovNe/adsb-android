@@ -46,6 +46,10 @@ class AppNavigationService(
     }
   }
 
+  fun showHelp() {
+    host.navigate(ROUTE_HELP) { launchSingleTop = true }
+  }
+
   fun showAircraft(icao: String) {
     host.navigate(aircraftRoute(icao)) { launchSingleTop = true }
   }
