@@ -18,6 +18,7 @@ import org.grakovne.adsb.channel.receiver.SxEvent
 import org.grakovne.adsb.channel.receiver.SxLogRecord
 import org.grakovne.adsb.channel.receiver.SxStatus
 import org.grakovne.adsb.persistence.AdsbDatabase
+import org.grakovne.adsb.persistence.entity.AircraftEntity
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -286,6 +287,48 @@ class TrafficRepositoryIntegrationTest {
           .first { it.icao == "40621D" }
           .lastSeenWallMs,
       )
+    }
+
+  @Test
+  fun aStoredWallFromABrokenAnchorNeverOutranksAFreshClockBridge() =
+    runBlocking {
+      // A wall persisted through a broken anchor sits in the database as
+      // "now"; after a restart it must not outrun the anchor's truthful
+      // estimate for the same boot, or the age pins at zero forever.
+      db
+        .aircraftDao()
+        .upsert(
+          AircraftEntity(
+            icao = "AAA111",
+            firstSeenMs = 1000,
+            lastSeenMs = 1000,
+            lastSeenWallMs = System.currentTimeMillis() + 3_600_000,
+            frameCount = 1,
+            boot = "e259ca91",
+          ),
+        )
+
+      val repo2 = TrafficRepository(scope, db, TrafficStoreImpl(), BoardClock())
+      repo2.onCreate()
+      repo2.awaitStartup()
+
+      // An unrelated live frame sets the clock bridge for the same boot.
+      repo2.ingestEvent(observation(block = 77, captureMs = 5000, df17 = evenWord, boardNow = 5000))
+      val ac =
+        withTimeout(5_000) {
+          while (repo2.traffic.value.aircraft
+              .none { it.icao == "AAA111" }
+          ) {
+            delay(10)
+          }
+          repo2.traffic.value.aircraft
+            .first { it.icao == "AAA111" }
+        }
+
+      val now = System.currentTimeMillis()
+      // The anchor maps capture 1000 against board-now 5000: ~4 s ago, never future.
+      assertTrue(ac.lastSeenWallMs in (now - 6_000)..now)
+      repo2.onDestroy()
     }
 
   @Test

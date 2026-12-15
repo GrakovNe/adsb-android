@@ -187,14 +187,6 @@ class TrafficRepository
             snap.aircraft
               .map { ac ->
                 val stale = ac.boot != null && boot != null && ac.boot != boot
-                // Current-boot captures map onto the phone clock through the anchor;
-                // older boots have no shared epoch, so they keep only a stored wall.
-                val computedWall =
-                  if (!stale && anchorPair != null && ac.lastSeenMs > 0) {
-                    anchorPair.second - (anchorPair.first - ac.lastSeenMs)
-                  } else {
-                    0L
-                  }
                 ac.copy(
                   watched = ac.icao in watched,
                   lastSeenWallMs = wallOf(ac, anchorPair),
@@ -212,14 +204,16 @@ class TrafficRepository
       anchorPair: Pair<Long, Long>?,
     ): Long {
       val stale = ac.boot != null && currentBoot.value != null && ac.boot != currentBoot.value
+      // A stored wall is a fallback for aircraft the clock bridge cannot map
+      // (older boots), never a competitor to a fresh anchor: walls persisted
+      // through a broken anchor would otherwise outrun the truthful estimate
+      // and pin the age at zero.
       if (stale) return ac.lastSeenWallMs
-      val computed =
-        if (anchorPair != null && ac.lastSeenMs > 0) {
-          anchorPair.second - (anchorPair.first - ac.lastSeenMs)
-        } else {
-          0L
-        }
-      return maxOf(ac.lastSeenWallMs, computed)
+      return if (anchorPair != null && ac.lastSeenMs > 0) {
+        anchorPair.second - (anchorPair.first - ac.lastSeenMs)
+      } else {
+        0L
+      }
     }
 
     private var startupJob: Job? = null
