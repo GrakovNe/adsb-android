@@ -22,7 +22,6 @@ class TimeAgoTest {
         every { getString(R.string.traffic_ago_minutes, any()) } answers { "${(args[1] as Array<*>)[0]} min ago" }
         every { getString(R.string.traffic_ago_hours, any()) } answers { "${(args[1] as Array<*>)[0]} h ago" }
         every { getString(R.string.traffic_ago_days, any()) } answers { "${(args[1] as Array<*>)[0]} d ago" }
-        every { getString(R.string.traffic_ago_previous) } returns "previous session"
         every { getString(R.string.traffic_ago_no_clock) } returns "—"
       }
   }
@@ -61,12 +60,6 @@ class TimeAgoTest {
     val ac = Aircraft(icao = "ABC123", lastSeenMs = 999, lastSeenWallMs = NOW - 59_000)
     assertEquals("59 s ago", TimeAgo.formatAircraft(context, ac, nowMs = NOW))
     assertEquals("1 min ago", TimeAgo.formatAircraft(context, ac, nowMs = NOW + 1_000))
-  }
-
-  @Test
-  fun `aircraft from an older boot with no wall estimate say previous session`() {
-    val ac = Aircraft(icao = "ABC123", lastSeenMs = 10, sessionStale = true)
-    assertEquals("previous session", TimeAgo.formatAircraft(context, ac))
   }
 
   @Test

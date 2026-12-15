@@ -35,10 +35,9 @@ object TimeAgo {
   ): String {
     val wall = aircraft.lastSeenWallMs
     if (wall > 0) return format(context, wall, nowMs)
-    if (aircraft.sessionStale) return context.getString(R.string.traffic_ago_previous)
-    // No anchor and no stored wall: the board's monotonic stamps have no phone
-    // time to map onto, and ageing against the newest frame would pin every
-    // age at zero. Say so instead of inventing a timestamp.
+    // No wall: the board's monotonic stamps have no phone time to map onto,
+    // and ageing against the newest frame would pin every age at zero. Say
+    // that instead of inventing a timestamp.
     return context.getString(R.string.traffic_ago_no_clock)
   }
 }

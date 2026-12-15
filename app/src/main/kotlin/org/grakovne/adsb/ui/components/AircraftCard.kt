@@ -161,8 +161,6 @@ fun AircraftCard(
               text = aircraft.callsign ?: aircraft.icao,
               style = MaterialTheme.typography.titleMedium,
               fontWeight = FontWeight.SemiBold,
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
               modifier = Modifier.weight(1f, fill = false),
             )
             if (aircraft.callsign != null) {
@@ -171,8 +169,6 @@ fun AircraftCard(
                 text = aircraft.icao,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
               )
             }
             if (emergency) EmergencyBadge()

@@ -22,7 +22,6 @@
     <string name="traffic_ago_minutes">%1$d min ago</string>
     <string name="traffic_ago_hours">%1$d h ago</string>
     <string name="traffic_ago_days">%1$d d ago</string>
-    <string name="traffic_ago_previous">previous session</string>
     <string name="traffic_ago_no_clock">—</string>
     <plurals name="traffic_frames">
         <item quantity="one">%1$d frame</item>

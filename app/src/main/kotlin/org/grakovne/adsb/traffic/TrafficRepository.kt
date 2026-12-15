@@ -174,11 +174,10 @@ class TrafficRepository
 
     /** The traffic list: fold state plus watch flags, sorted by estimated wall time. */
     val traffic: StateFlow<TrafficSnapshot> =
-      combine(fold.snapshot, latestBoardNow, watchedIcaos, currentBoot, anchor) {
+      combine(fold.snapshot, latestBoardNow, watchedIcaos, anchor) {
         snap,
         boardNow,
         watched,
-        boot,
         anchorPair,
         ->
         snap.copy(
@@ -186,11 +185,9 @@ class TrafficRepository
           aircraft =
             snap.aircraft
               .map { ac ->
-                val stale = ac.boot != null && boot != null && ac.boot != boot
                 ac.copy(
                   watched = ac.icao in watched,
                   lastSeenWallMs = wallOf(ac, anchorPair),
-                  sessionStale = stale && wallOf(ac, anchorPair) == 0L,
                 )
               }.sortedWith(
                 compareByDescending<Aircraft> { it.lastSeenWallMs }

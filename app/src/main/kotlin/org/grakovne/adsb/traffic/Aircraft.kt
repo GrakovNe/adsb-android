@@ -53,12 +53,6 @@ data class Aircraft(
   val lastSeenWallMs: Long = 0,
   /** The receiver boot this aircraft's newest frame came from; null when unknown. */
   val boot: String? = null,
-  /**
-   * True when the newest frame is from an older receiver boot and no wall-clock
-   * estimate survived: ages would lie (the board clock restarted), so the UI says
-   * "previous session" instead.
-   */
-  val sessionStale: Boolean = false,
 ) {
   val altitudeRange: Pair<Long, Long>?
     get() = altitudes.map { it.ft }.let { if (it.isEmpty()) null else it.min() to it.max() }
