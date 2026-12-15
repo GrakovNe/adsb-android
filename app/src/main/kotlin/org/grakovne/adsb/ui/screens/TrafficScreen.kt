@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.dp
 import org.grakovne.adsb.R
 import org.grakovne.adsb.channel.receiver.ConnectionState
 import org.grakovne.adsb.ui.components.AircraftCard
-import org.grakovne.adsb.ui.components.ConnectionChip
+import org.grakovne.adsb.ui.components.ConnectionDot
 import org.grakovne.adsb.ui.theme.LevelAmber
 import org.grakovne.adsb.viewmodel.TrafficViewModel
 
@@ -59,10 +59,13 @@ fun TrafficScreen(
       horizontalArrangement = Arrangement.SpaceBetween,
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      Text(
-        text = stringResource(R.string.traffic_title),
-        style = MaterialTheme.typography.headlineSmall,
-      )
+      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+          text = stringResource(R.string.traffic_title),
+          style = MaterialTheme.typography.headlineSmall,
+        )
+        ConnectionDot(connectionState)
+      }
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (snapshot.newSinceLastDump > 0) {
           Text(
@@ -81,7 +84,6 @@ fun TrafficScreen(
             tint = if (watchedOnly) LevelAmber else MaterialTheme.colorScheme.onSurfaceVariant,
           )
         }
-        ConnectionChip(connectionState)
       }
     }
 

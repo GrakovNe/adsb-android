@@ -26,7 +26,10 @@ object Units {
   ): String =
     when {
       fpm == null -> "—"
-      system == UnitSystem.METRIC -> String.format(Locale.ROOT, "%+.1f m/s", fpm * FT_TO_M)
+
+      // Feet per minute to metres per second: the /60 was missing before.
+      system == UnitSystem.METRIC -> String.format(Locale.ROOT, "%+.1f m/s", fpm * FT_TO_M / 60)
+
       else -> "${String.format(Locale.ROOT, "%+d", fpm)} ft/min"
     }
 

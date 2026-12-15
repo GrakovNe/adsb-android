@@ -20,7 +20,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import org.grakovne.adsb.R
-import org.grakovne.adsb.ui.components.ConnectionChip
+import org.grakovne.adsb.ui.components.ConnectionDot
 import org.grakovne.adsb.ui.components.HourBars
 import org.grakovne.adsb.ui.components.StatGrid
 import org.grakovne.adsb.ui.components.TypeMixBars
@@ -40,14 +40,14 @@ fun StatsScreen(viewModel: StatsViewModel) {
   ) {
     Row(
       modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-      horizontalArrangement = Arrangement.SpaceBetween,
       verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       Text(
         text = stringResource(R.string.stats_title),
         style = MaterialTheme.typography.headlineSmall,
       )
-      ConnectionChip(connectionState)
+      ConnectionDot(connectionState)
     }
 
     Column(

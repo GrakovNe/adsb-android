@@ -15,6 +15,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -43,13 +44,11 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.grakovne.adsb.BuildConfig
 import org.grakovne.adsb.R
 import org.grakovne.adsb.channel.receiver.ConnectionState
 import org.grakovne.adsb.common.ColorScheme
 import org.grakovne.adsb.common.LocalNetworkAccess
 import org.grakovne.adsb.common.UnitSystem
-import org.grakovne.adsb.ui.components.ConnectionChip
 import org.grakovne.adsb.viewmodel.SettingsViewModel
 
 /** Receiver, notifications, appearance and data — everything the user configures. */
@@ -311,7 +310,6 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
             ColorScheme.FOLLOW_SYSTEM to stringResource(R.string.appearance_system),
             ColorScheme.LIGHT to stringResource(R.string.appearance_light),
             ColorScheme.DARK to stringResource(R.string.appearance_dark),
-            ColorScheme.BLACK to stringResource(R.string.appearance_black),
           )
         options.forEachIndexed { index, (scheme, label) ->
           SegmentedButton(
@@ -388,42 +386,35 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
       ) {
         Text(stringResource(R.string.data_export))
       }
-      Text(
-        text = stringResource(R.string.data_clear_hint),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
-      OutlinedButton(
+    }
+
+    HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
+
+    // ------------------------------------------------------------- danger
+    SectionHeader(stringResource(R.string.settings_danger))
+    Column(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+      horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+      Button(
         onClick = { showClearDialog = true },
+        colors =
+          ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.error,
+            contentColor = MaterialTheme.colorScheme.onError,
+          ),
         modifier = Modifier.testTag("clearButton"),
       ) {
         Text(stringResource(R.string.data_clear))
       }
     }
 
-    HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
-
-    // ------------------------------------------------------------- about
-    SectionHeader(stringResource(R.string.settings_about))
-    Column(
-      modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 32.dp),
-      verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-      Text(
-        text = "${stringResource(R.string.about_version)}: ${BuildConfig.VERSION_NAME}",
-        style = MaterialTheme.typography.bodyMedium,
-      )
-      Text(
-        text = stringResource(R.string.about_description),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
-      Text(
-        text = stringResource(R.string.about_licenses),
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
-    }
+    Text(
+      text = stringResource(R.string.attribution),
+      style = MaterialTheme.typography.labelSmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 24.dp, bottom = 32.dp),
+    )
   }
 
   if (showClearDialog) {

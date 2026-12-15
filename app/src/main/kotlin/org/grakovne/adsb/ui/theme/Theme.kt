@@ -44,19 +44,6 @@ private val DarkColorScheme =
     tertiaryContainer = Color(0xFF1A1A1A),
   )
 
-private val BlackColorScheme =
-  darkColorScheme(
-    primary = BeaconDimmed,
-    secondary = BeaconDimmed,
-    tertiary = BeaconDimmed,
-    background = Black,
-    surface = Black,
-    surfaceContainer = Color(0xFF101010),
-    surfaceContainerHigh = Color(0xFF181818),
-    surfaceContainerHighest = Color(0xFF1F1F1F),
-    tertiaryContainer = Black,
-  )
-
 @Composable
 fun PocketAdsbTheme(
   colorSchemePreference: ColorScheme,
@@ -71,7 +58,6 @@ fun PocketAdsbTheme(
       ColorScheme.FOLLOW_SYSTEM -> isSystemInDarkTheme()
       ColorScheme.LIGHT -> false
       ColorScheme.DARK -> true
-      ColorScheme.BLACK -> true
     }
 
   SideEffect {
@@ -88,10 +74,6 @@ fun PocketAdsbTheme(
     when {
       materialYouPreferred -> {
         if (isDarkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-      }
-
-      colorSchemePreference == ColorScheme.BLACK -> {
-        BlackColorScheme
       }
 
       isDarkTheme -> {

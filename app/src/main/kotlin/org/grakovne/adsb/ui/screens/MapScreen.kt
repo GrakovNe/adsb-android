@@ -67,7 +67,7 @@ fun MapScreen(
   // The basemap follows the app theme so a light app never shows a black map.
   val isDark =
     when (scheme) {
-      ColorScheme.DARK, ColorScheme.BLACK -> true
+      ColorScheme.DARK -> true
       ColorScheme.LIGHT -> false
       ColorScheme.FOLLOW_SYSTEM -> isSystemInDarkTheme()
     }
@@ -147,16 +147,6 @@ fun MapScreen(
       factory = { mapView },
       modifier = Modifier.fillMaxSize(),
     )
-
-    if (positioned.isEmpty()) {
-      Box(modifier = Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-        Text(
-          text = stringResource(R.string.map_empty),
-          style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-      }
-    }
 
     selectedAircraft?.let { ac ->
       Card(

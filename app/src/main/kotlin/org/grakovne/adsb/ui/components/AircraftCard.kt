@@ -19,6 +19,7 @@ import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.automirrored.filled.TrendingFlat
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.Flight
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Star
@@ -26,11 +27,18 @@ import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.Terrain
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,7 +47,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -70,10 +77,10 @@ fun AircraftCard(
   onWatchClick: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  val name = aircraft.callsign ?: aircraft.icao
   val emergency = aircraft.emergency != null && aircraft.emergency != 0L
   val onSurface = MaterialTheme.colorScheme.onSurface
   val onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
+  var cardMenuOpen by remember { mutableStateOf(false) }
 
   val units = LocalUnitSystem.current
   val metrics =
@@ -159,12 +166,23 @@ fun AircraftCard(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
           ) {
             Text(
-              text = name,
+              text = aircraft.callsign ?: aircraft.icao,
               style = MaterialTheme.typography.titleMedium,
               fontWeight = FontWeight.SemiBold,
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
+              modifier = Modifier.weight(1f, fill = false),
             )
+            if (aircraft.callsign != null) {
+              Text(text = "·", style = MaterialTheme.typography.titleMedium, color = onSurfaceVariant)
+              Text(
+                text = aircraft.icao,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+            }
             if (emergency) EmergencyBadge()
           }
           if (airline != null) {
@@ -183,30 +201,45 @@ fun AircraftCard(
               )
             }
           }
+          Spacer(Modifier.size(4.dp))
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            CardMeta(aircraft)
+          }
         }
 
-        Row(
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(2.dp),
+        IconButton(
+          onClick = { cardMenuOpen = true },
+          modifier = Modifier.size(40.dp),
         ) {
-          TrafficAgeText(aircraft)
-          IconButton(
-            onClick = onWatchClick,
-            modifier =
-              Modifier
-                .size(40.dp)
-                .testTag(if (aircraft.watched) "watchOn_${aircraft.icao}" else "watchOff_${aircraft.icao}"),
-          ) {
-            Icon(
-              imageVector = if (aircraft.watched) Icons.Filled.Star else Icons.Outlined.StarBorder,
-              contentDescription =
-                stringResource(
-                  if (aircraft.watched) R.string.traffic_watch_remove else R.string.traffic_watch_add,
-                  name,
-                ),
-              tint = if (aircraft.watched) LevelAmber else onSurfaceVariant,
-            )
-          }
+          Icon(
+            Icons.Filled.MoreVert,
+            contentDescription = stringResource(R.string.card_menu),
+            tint = onSurfaceVariant,
+          )
+        }
+        DropdownMenu(
+          expanded = cardMenuOpen,
+          onDismissRequest = { cardMenuOpen = false },
+        ) {
+          DropdownMenuItem(
+            onClick = {
+              onWatchClick()
+              cardMenuOpen = false
+            },
+            leadingIcon = {
+              Icon(
+                imageVector = if (aircraft.watched) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                contentDescription = null,
+                tint = if (aircraft.watched) LevelAmber else onSurfaceVariant,
+              )
+            },
+            trailingIcon = { Switch(checked = aircraft.watched, onCheckedChange = null) },
+            text = { Text(stringResource(if (aircraft.watched) R.string.card_unwatch else R.string.card_watch)) },
+          )
         }
       }
 
@@ -219,26 +252,25 @@ fun AircraftCard(
           metrics.forEach { DataCell(it) }
         }
       }
-
-      Spacer(Modifier.size(12.dp))
-      Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Text(
-          text = aircraft.icao,
-          style = MaterialTheme.typography.labelSmall,
-          color = onSurfaceVariant,
-          fontFamily = FontFamily.Monospace,
-        )
-        Text(
-          text = pluralStringResource(R.plurals.traffic_frames, aircraft.frameCount, aircraft.frameCount),
-          style = MaterialTheme.typography.labelSmall,
-          color = onSurfaceVariant,
-        )
-      }
     }
+  }
+}
+
+/** Age and frame count share one meta line. */
+@Composable
+private fun CardMeta(aircraft: Aircraft) {
+  val muted = MaterialTheme.colorScheme.onSurfaceVariant
+  Row(
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(4.dp),
+  ) {
+    TrafficAgeText(aircraft)
+    Text(text = "·", style = MaterialTheme.typography.labelSmall, color = muted)
+    Text(
+      text = pluralStringResource(R.plurals.traffic_frames, aircraft.frameCount, aircraft.frameCount),
+      style = MaterialTheme.typography.labelSmall,
+      color = muted,
+    )
   }
 }
 
