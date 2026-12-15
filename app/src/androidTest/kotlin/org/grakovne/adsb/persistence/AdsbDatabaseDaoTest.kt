@@ -88,9 +88,10 @@ class AdsbDatabaseDaoTest {
       val p = PositionEntity("ABC123", 100, 0, 52.0, 13.0)
       dao.insertAll(listOf(p, p, PositionEntity("ABC123", 101, 0, 52.1, 13.1)))
       val trail = dao.observeTrail("ABC123").first()
+      // The trail query is newest-first; the repository reverses for the UI.
       assertEquals(2, trail.size)
-      assertEquals(100L, trail[0].capturedMs)
-      assertEquals(101L, trail[1].capturedMs)
+      assertEquals(101L, trail[0].capturedMs)
+      assertEquals(100L, trail[1].capturedMs)
     }
 
   @Test

@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -84,7 +85,8 @@ class TrafficViewModel
       if (_refreshing.value) return
       if (channel.state.value !is ConnectionState.Connected) return
       _refreshing.value = true
-      viewModelScope.launch {
+      // requestRefresh writes to a blocking socket; keep it off the main thread.
+      viewModelScope.launch(Dispatchers.IO) {
         val before = channel.stats.value.lastDumpAtMs
         channel.requestRefresh()
         withTimeoutOrNull(REFRESH_TIMEOUT_MS) {

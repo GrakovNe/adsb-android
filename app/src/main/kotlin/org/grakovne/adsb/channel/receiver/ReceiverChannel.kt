@@ -62,6 +62,8 @@ data class ChannelStats(
   val bytes: Long = 0,
   val dumps: Int = 0,
   val parseErrors: Long = 0,
+  /** Observations dropped because the ingest backlog saturated its buffer. */
+  val dropped: Long = 0,
   val lastDumpAtMs: Long? = null,
 )
 
@@ -109,9 +111,13 @@ class ReceiverChannel
     @Volatile private var socket: Socket? = null
     private var sessionJob: Job? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
-    private var wantConnected = false
-    private var sessionHost = preferences.getHost()
-    private var sessionPort = preferences.getPort()
+
+    // Written from Main (connect/disconnect), read from the IO session loop.
+    @Volatile private var wantConnected = false
+
+    @Volatile private var sessionHost = preferences.getHost()
+
+    @Volatile private var sessionPort = preferences.getPort()
 
     @Volatile private var lastBootId: String? = null
     private var redumpedForBoot: String? = null
@@ -132,9 +138,21 @@ class ReceiverChannel
       host: String,
       port: Int,
     ) {
-      sessionHost = host.trim()
+      val trimmed = host.trim()
+      if (trimmed.isEmpty()) return
+      // Already holding this exact session: reconnecting would only blip it
+      // (activity recreation, sticky restarts).
+      val current = _state.value
+      if (
+        wantConnected &&
+        current is ConnectionState.Connected &&
+        current.host == trimmed &&
+        current.port == port
+      ) {
+        return
+      }
+      sessionHost = trimmed
       sessionPort = port
-      if (sessionHost.isEmpty()) return
       wantConnected = true
       startSession()
     }
@@ -221,7 +239,9 @@ class ReceiverChannel
         }
       } finally {
         runCatching { s.close() }
-        socket = null
+        // A newer session may already own the field; only this session's
+        // socket may be cleared, or sendCommand would no-op forever.
+        if (socket === s) socket = null
       }
     }
 
@@ -249,8 +269,14 @@ class ReceiverChannel
           // A torn line with no newline in 8 KiB: drop it and start clean.
           pending.reset()
           _stats.update { it.copy(parseErrors = it.parseErrors + 1) }
-          _events.tryEmit(SxEvent.ParseError("<torn line dropped>"))
+          emitEvent(SxEvent.ParseError("<torn line dropped>"))
         }
+      }
+    }
+
+    private fun emitEvent(event: SxEvent) {
+      if (!_events.tryEmit(event)) {
+        _stats.update { it.copy(dropped = it.dropped + 1) }
       }
     }
 
@@ -260,7 +286,7 @@ class ReceiverChannel
       val event = SxLineParser.parse(line, receivedAt, json)
       if (event == null) {
         _stats.update { it.copy(parseErrors = it.parseErrors + 1) }
-        _events.tryEmit(SxEvent.ParseError(line))
+        emitEvent(SxEvent.ParseError(line))
         return
       }
       when (event) {
@@ -285,7 +311,7 @@ class ReceiverChannel
           Unit
         }
       }
-      _events.tryEmit(event)
+      emitEvent(event)
     }
 
     /**

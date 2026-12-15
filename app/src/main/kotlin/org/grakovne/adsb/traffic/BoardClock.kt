@@ -31,6 +31,15 @@ class BoardClock
       lastWallMs = wallMs
     }
 
+    /**
+     * A new boot id means the monotonic epoch restarted near zero: the old anchor
+     * would convert every new capture to a negative wall time, so it is dropped.
+     */
+    fun resetForBoot() {
+      lastBoardNowMs = null
+      lastWallMs = null
+    }
+
     /** Phone-clock estimate for a board capture time, or null before the first anchor. */
     fun wallFor(boardMs: Long?): Long? {
       val boardNow = lastBoardNowMs ?: return null

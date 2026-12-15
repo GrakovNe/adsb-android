@@ -26,18 +26,24 @@ writes. On startup the fold is seeded from Room, so restarts lose nothing.
 
 **Who else touches this state at the same time?**
 
-- The fold (`TrafficStoreImpl`) is touched by exactly one ingest coroutine and
-  the repository's startup seed; every read for the UI goes through the
-  snapshot StateFlow, never the mutable structures directly.
+- The fold (`TrafficStoreImpl`) is touched by the ingest collector (now on
+  `Dispatchers.IO`) and by seed/clear from other coroutines; those three
+  serialise on `foldLock`. The lock is never held across the persist-queue
+  send, or a full queue would deadlock against clear. Every read for the UI
+  goes through the snapshot StateFlow, never the mutable structures directly.
 - Room is touched by the batched persist loop, the watch/unwatch suspend
   functions, export reads, prune and clear. All of them hold `dbLock` (Mutex);
   the persist loop is the only writer of frames/positions.
 - The socket is touched by the session loop (reads), the command path
   (`sendCommand`, serialized by `writeLock`) and `closeSocket` from
   disconnect/reconnect. `connect()` closes the old socket before starting a
-  new session, so at most one reader is ever alive.
+  new session, and the old session's cleanup only clears the field when it
+  still owns that socket, so a late `finally` cannot blind the new session.
+  `wantConnected`/`sessionHost`/`sessionPort` are `@Volatile`: Main writes
+  them, the IO loop reads them.
 - The foreground service holds no state of its own; it observes connection
-  state and posts/cancels notifications.
+  state (one collector, guarded against stacking) and posts/cancels
+  notifications.
 
 **What happens between the read and the write?** Any snapshot can be stale by
 the time it is acted on: the traffic list is rebuilt from the snapshot on every
@@ -49,7 +55,10 @@ watch flag from the same `watchedIcaos` flow the list uses.
 `UNIQUE(boot, block)` and inserts are `IGNORE`-conflict-able, so a journal
 replay after reconnect (or after an app restart re-seeding and re-dumping)
 cannot duplicate a frame even if the in-memory dedupe set is gone. The
-in-memory set is a latency optimization, not the guarantee.
+in-memory set is a latency optimization, not the guarantee. The persist queue
+uses a suspending send, so a full queue slows ingest instead of dropping
+frames; the only remaining drop point is the channel's event buffer when the
+ingest backlog saturates, and those drops are counted in `ChannelStats.dropped`.
 
 **Timeouts and leases: from which moment do they tick?**
 
@@ -83,7 +92,9 @@ in-memory set is a latency optimization, not the guarantee.
 - The wall-clock anchor is a single (boardNow, wallMs) pair updated by Clock,
   anchored observations and dump end. Aircraft ages derive from it at combine
   time; older boots have no shared epoch and are flagged `sessionStale`
-  ("previous session") instead of being given a fabricated time. The
+  ("previous session") instead of being given a fabricated time. A boot-id
+  change resets `BoardClock` (its no-rewind guard would otherwise reject the
+  restarted board's near-zero stamps and convert them to negative walls). The
   `traffic` combine and `observeDetail` both merge the same `watchedIcaos`
   flow, so list and detail can never disagree about the star.
 - `clearTraffic` resets fold, DB and dump marker together under the same
@@ -98,7 +109,14 @@ in-memory set is a latency optimization, not the guarantee.
   board-relative ("N s ago" against board now) or "previous session".
 - Watch notifications fire from the live session only; a watched aircraft that
   appears while the app is dead notifies on next start (detection rule is
-  "seen after absence", evaluated per ingest).
+  "seen after absence", evaluated per ingest). Replay-proofed: hits for
+  provably stale captures (older boot, or far behind board now) are dropped so
+  a journal replay cannot notify for hours-old traffic.
+- `ReceiverChannel`'s session/backoff loop has no unit tier of its own (it
+  needs an Android Context and ConnectivityManager); the acceptance tier
+  drives it against a firmware-faithful fake instead.
+- `allowBackup=true` ships the database (receiver address, watchlist) to cloud
+  backup — accepted for a field tool; flip to `false` if that ever matters.
 
 ## Test tiers
 

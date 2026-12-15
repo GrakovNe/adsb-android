@@ -46,4 +46,16 @@ class BoardClockTest {
     clock.note(boardNowMs = 100L, wallMs = 500L)
     assertNull(clock.wallFor(null))
   }
+
+  @Test
+  fun `a rebooted board restarts the epoch and re-anchors`() {
+    val clock = BoardClock()
+    clock.note(boardNowMs = 100_000L, wallMs = 1_000L)
+    // The board rebooted: its monotonic clock is back near zero. Without the
+    // reset every new-boot note would be rejected as "older" and wallFor
+    // would keep converting through the old epoch, yielding negative walls.
+    clock.resetForBoot()
+    clock.note(boardNowMs = 300L, wallMs = 500_000L)
+    assertEquals(500_000L - (300L - 100L), clock.wallFor(100L))
+  }
 }

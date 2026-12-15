@@ -108,8 +108,14 @@ class TrafficViewModelTest {
 
     viewModel.refresh()
 
-    verify(exactly = 1) { channel.requestRefresh() }
+    // The wait runs on IO now; the spinner coming down proves requestRefresh
+    // happened, so verify only after it has.
+    val deadline = System.currentTimeMillis() + 5_000
+    while (viewModel.refreshing.value && System.currentTimeMillis() < deadline) {
+      Thread.sleep(20)
+    }
     assertFalse(viewModel.refreshing.value)
+    verify(exactly = 1) { channel.requestRefresh() }
   }
 
   @Test
@@ -120,8 +126,21 @@ class TrafficViewModelTest {
     every { channel.requestRefresh() } returns Unit
 
     viewModel.refresh()
+    awaitRequestRefresh()
     viewModel.refresh()
 
+    verify(exactly = 1) { channel.requestRefresh() }
+  }
+
+  // The first pull's coroutine runs on IO; wait until it has asked for the
+  // dump before asserting how many asks happened.
+  private fun awaitRequestRefresh() {
+    val deadline = System.currentTimeMillis() + 5_000
+    while (System.currentTimeMillis() < deadline) {
+      val called = runCatching { verify(exactly = 1) { channel.requestRefresh() } }.isSuccess
+      if (called) return
+      Thread.sleep(20)
+    }
     verify(exactly = 1) { channel.requestRefresh() }
   }
 }

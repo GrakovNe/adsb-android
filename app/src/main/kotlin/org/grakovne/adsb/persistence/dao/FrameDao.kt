@@ -52,7 +52,7 @@ interface FrameDao {
 
   @Query(
     "SELECT * FROM frames WHERE icao = :icao AND altitudeFt IS NOT NULL " +
-      "ORDER BY capturedMs ASC LIMIT :limit",
+      "ORDER BY capturedMs DESC LIMIT :limit",
   )
   fun observeAltitudeTrail(
     icao: String,

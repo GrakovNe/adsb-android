@@ -1,6 +1,7 @@
 package org.grakovne.adsb.traffic
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
@@ -27,8 +28,10 @@ class TrafficIngestor
 
     override fun onCreate() {
       if (job != null) return
+      // Ingest touches the fold and runs Room queries; keep it off the main
+      // thread. The repository serialises fold access with its own lock.
       job =
-        scope.launch {
+        scope.launch(Dispatchers.IO) {
           repository.awaitStartup()
           channel.events.collect { event -> repository.ingestEvent(event) }
         }

@@ -179,7 +179,9 @@ class TrafficRepositoryIntegrationTest {
       delay(100) // let the watched-set flow catch up with the row
 
       ingestPair()
-      awaitPersisted { hits.isNotEmpty() }
+      // Both words of the pair hit; clear only after both have landed, or the
+      // second one arrives after the clear and looks like a stray.
+      awaitPersisted { hits.size >= 2 }
 
       assertEquals("40621D", hits.first().icao)
       assertTrue(hits.all { it.icao == "40621D" })

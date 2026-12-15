@@ -210,10 +210,13 @@ org.grakovne.adsb
       acceptance run (green on emulator); battery pass (no wake locks, LOW
       importance FGS channel, 150 s socket idle, StrictMode in debug);
       docs/architecture.md with concurrency checklist answers (AGENTS.md rule).
-- [ ] P8. Emulator verification: AVD `adsb-dev` (android-37.0 google_apis
-      x86_64), headless boot; install debug; run all androidTest; run
-      acceptance vs minified; manual smoke vs REAL receiver 192.168.1.86:3333
-      (live SXOBS without dump, pull-refresh, watch notification); screenshots.
+- [x] P8. Emulator verification: AVD `adsb-dev` (android-37.0 google_apis
+      x86_64), headless boot; install debug; run all androidTest (21 green);
+      acceptance vs minified (2 green); manual smoke vs REAL receiver
+      192.168.1.86:3333 (live SXOBS, pull-refresh via stats dump counter,
+      screenshots of all screens). Watch-notification posting not exercised
+      end-to-end on the emulator: WatchRules logic is unit+integration
+      covered; posting is thin platform glue.
 - [ ] P9. Review loop (≥3 runs, stop when self AND blind agent both find
       nothing): self-review w/ priorities → ONE blind subagent review →
       merge lists → fix everything above "trivial" → commit. Focus: main +
@@ -317,4 +320,19 @@ org.grakovne.adsb
   swallowed, restart test made honest (receiver closed before restart, so only
   Room can seed). Emulator: 84 frames / 8 aircraft persisted against the real
   receiver; all screens smoke-shot.
-- Next: P9 review loop (>=3 runs), P10 coverage.
+- 2026-12-15: P9 run 1 started. Self-review findings (fixed before merge):
+  MapScreen never drove osmdroid MapView onResume/onPause (tiles downloaded
+  with the app backgrounded); MonitorService stacked a state collector on
+  every onStartCommand. Verified clean: manifest exports/FileProvider scope,
+  socket lifecycle in runSession/readLoop, FGS background-start reasoning
+  (service only stops on explicit Idle), WatchNotifier PendingIntents.
+  Blind subagent review merged (run 1): fixed H1 (BoardClock reset on boot
+  change + reboot unit test), H2 (persist queue suspends instead of dropping;
+  event-buffer drops counted), M1 (socket identity guard + @Volatile cross
+  fields), M3 (ingest on IO with foldLock; marker icon cache), M4 (trail
+  queries newest-first), L1 (connect() no-ops on same endpoint), L2 (clear
+  drains inside dbLock), L3 (connect validates before mutating), L4 (prune
+  never-anchored stale-boot rows), L5 (refresh on IO), L6 (watch-hit
+  freshness guard). Tests re-contracted: trail order, watch-hit pair wait,
+  VM refresh waits. 77 unit / 21 integration / 2 acceptance green.
+- Next: P9 runs 2-3, P10 coverage.

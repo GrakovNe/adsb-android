@@ -10,6 +10,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.grakovne.adsb.R
 import org.grakovne.adsb.channel.receiver.ConnectionState
@@ -29,6 +30,8 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class MonitorService : LifecycleService() {
   @Inject lateinit var channel: ReceiverChannel
+
+  private var stateJob: Job? = null
 
   override fun onCreate() {
     super.onCreate()
@@ -63,8 +66,12 @@ class MonitorService : LifecycleService() {
     // A sticky restart arrives without an intent: re-open the saved receiver.
     if (intent == null) channel.connectIfConfigured()
 
-    lifecycleScope.launch {
-      channel.state.collect { state -> updateNotification(state) }
+    // onStartCommand runs again on every start(); the collector must not stack.
+    if (stateJob == null) {
+      stateJob =
+        lifecycleScope.launch {
+          channel.state.collect { state -> updateNotification(state) }
+        }
     }
     return START_STICKY
   }

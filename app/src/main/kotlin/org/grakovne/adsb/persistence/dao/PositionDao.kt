@@ -12,7 +12,7 @@ interface PositionDao {
   @Insert(onConflict = OnConflictStrategy.IGNORE)
   suspend fun insertAll(positions: List<PositionEntity>)
 
-  @Query("SELECT * FROM positions WHERE icao = :icao ORDER BY capturedMs ASC LIMIT :limit")
+  @Query("SELECT * FROM positions WHERE icao = :icao ORDER BY capturedMs DESC LIMIT :limit")
   fun observeTrail(
     icao: String,
     limit: Int = 300,

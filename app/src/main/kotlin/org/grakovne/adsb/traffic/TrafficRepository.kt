@@ -133,6 +133,9 @@ class TrafficRepository
     private val subscriptionDao: SubscriptionDao = database.subscriptionDao()
 
     private val dbLock = Mutex()
+
+    // Ingest runs on IO now; clear/seed must not mutate the fold underneath it.
+    private val foldLock = Mutex()
     private val persistQueue = Channel<PersistItem>(PERSIST_QUEUE_CAPACITY)
 
     private val latestBoardNow = MutableStateFlow<Long?>(null)
@@ -246,6 +249,20 @@ class TrafficRepository
 
     // ------------------------------------------------------------- ingest
 
+    /**
+     * A boot id the repository has not seen means the board rebooted: the
+     * monotonic epoch restarted, so the old clock anchor must go or every new
+     * capture converts to a negative wall time.
+     */
+    private fun noteBoot(bootId: String?) {
+      if (bootId.isNullOrEmpty()) return
+      if (currentBoot.value == bootId) return
+      currentBoot.value = bootId
+      clock.resetForBoot()
+      anchor.value = null
+      latestBoardNow.value = null
+    }
+
     suspend fun ingestEvent(event: SxEvent) {
       when (event) {
         is SxEvent.Observation -> {
@@ -253,18 +270,18 @@ class TrafficRepository
         }
 
         is SxEvent.Clock -> {
-          currentBoot.value = event.clock.bootId
+          noteBoot(event.clock.bootId)
           clock.note(event.clock.nowMs, event.clock.receivedAtMs)
           anchor.value = event.clock.nowMs to event.clock.receivedAtMs
           latestBoardNow.value = event.clock.nowMs
         }
 
         is SxEvent.Ready -> {
-          currentBoot.value = event.ready.bootId
+          noteBoot(event.ready.bootId)
         }
 
         is SxEvent.Status -> {
-          currentBoot.value = event.status.bootId
+          noteBoot(event.status.bootId)
         }
 
         is SxEvent.DumpEnd -> {
@@ -297,7 +314,7 @@ class TrafficRepository
         return
       }
       // Noise, DF11-only or malformed: the fold counts it, the board journal keeps truth.
-      fold.ingest(record, event.raw, event.receivedAtMs)
+      foldLock.withLock { fold.ingest(record, event.raw, event.receivedAtMs) }
     }
 
     private suspend fun ingestPacket(
@@ -309,44 +326,67 @@ class TrafficRepository
       captured: Long?,
     ) {
       if (frameDao.exists(boot, block) > 0) return // journal replay of a stored frame
-      if (!fold.ingest(record, event.raw, event.receivedAtMs)) return
 
-      val frame = Df17.decode(word) ?: return
-      val ac = fold.aircraft(frame.icao) ?: return
-      val wall = clock.wallFor(captured) ?: 0L
+      // The fold mutation and the persist item are built together under the
+      // fold lock; the queue send happens outside it, or a full queue would
+      // hold the lock and deadlock against clearTraffic.
+      val item =
+        foldLock.withLock {
+          if (!fold.ingest(record, event.raw, event.receivedAtMs)) return@withLock null
+          val frame = Df17.decode(word) ?: return@withLock null
+          val ac = fold.aircraft(frame.icao) ?: return@withLock null
+          val wall = clock.wallFor(captured) ?: 0L
+          PersistItem(
+            aircraft = ac,
+            wallMs = wall,
+            frame =
+              FrameEntity(
+                icao = frame.icao,
+                boot = boot,
+                block = block,
+                capturedMs = captured ?: 0L,
+                wallMs = wall,
+                typeCode = frame.typeCode,
+                word = word.lowercase(),
+                summary = summarizeFrame(frame),
+                altitudeFt = frame.altitudeFt,
+                gsKt = frame.velocity?.gs,
+                vsFpm = frame.velocity?.vs,
+              ),
+            position =
+              ac.position
+                ?.takeIf { captured != null && it.capturedAtMs == captured }
+                ?.let {
+                  PositionEntity(icao = frame.icao, capturedMs = captured!!, wallMs = wall, lat = it.lat, lon = it.lon)
+                },
+          )
+        }
+      if (item == null) return
 
-      persistQueue.trySend(
-        PersistItem(
-          aircraft = ac,
-          wallMs = wall,
-          frame =
-            FrameEntity(
-              icao = frame.icao,
-              boot = boot,
-              block = block,
-              capturedMs = captured ?: 0L,
-              wallMs = wall,
-              typeCode = frame.typeCode,
-              word = word.lowercase(),
-              summary = summarizeFrame(frame),
-              altitudeFt = frame.altitudeFt,
-              gsKt = frame.velocity?.gs,
-              vsFpm = frame.velocity?.vs,
-            ),
-          position =
-            ac.position
-              ?.takeIf { captured != null && it.capturedAtMs == captured }
-              ?.let {
-                PositionEntity(icao = frame.icao, capturedMs = captured!!, wallMs = wall, lat = it.lat, lon = it.lon)
-              },
-        ),
-      )
+      // suspend, not trySend: a full queue must slow ingest, not drop frames.
+      persistQueue.send(item)
 
-      if (watchedIcaos.value.contains(frame.icao)) {
+      val hitFrame = item.frame ?: return
+      if (watchedIcaos.value.contains(hitFrame.icao) && hitIsFresh(boot, captured)) {
         _watchHits.tryEmit(
-          WatchHit(frame.icao, ac.callsign, frame.altitudeFt, captured ?: 0L, wall),
+          WatchHit(hitFrame.icao, item.aircraft.callsign, hitFrame.altitudeFt, captured ?: 0L, item.wallMs),
         )
       }
+    }
+
+    /**
+     * A replayed journal record is hours old; notifying "detected" for it would
+     * be a lie. Provable staleness (older boot, or far behind the board now)
+     * suppresses the hit; an unanchored first dump stays eligible.
+     */
+    private fun hitIsFresh(
+      boot: String,
+      captured: Long?,
+    ): Boolean {
+      if (currentBoot.value != null && boot != currentBoot.value) return false
+      val boardNow = latestBoardNow.value
+      if (boardNow == null || captured == null) return true
+      return boardNow - captured <= STALE_HIT_MS
     }
 
     /** A dump replays the whole journal; its newest capture is a decent clock anchor. */
@@ -411,8 +451,14 @@ class TrafficRepository
         watchedIcaos,
       ) { live, recent, altitude, trail, watched ->
         // The fold carries no watch state; merge it here so the detail
-        // screen's star reflects (and can toggle) the subscription.
-        AircraftDetail(live?.copy(watched = live.icao in watched), recent, altitude, trail)
+        // screen's star reflects (and can toggle) the subscription. The
+        // trail queries return newest-first, so reverse to chronological.
+        AircraftDetail(
+          live?.copy(watched = live.icao in watched),
+          recent,
+          altitude.reversed(),
+          trail.reversed(),
+        )
       }
 
     fun observeStats(): Flow<StatsSnapshot> =
@@ -505,16 +551,19 @@ class TrafficRepository
 
     /** Wipes observed traffic; the watchlist survives and the board journal refills. */
     suspend fun clearTraffic() {
-      while (persistQueue.tryReceive().isSuccess) {
-        // Drop pending writes so nothing re-inserts what we are about to delete.
-      }
       dbLock.withLock {
+        // Drop pending writes first so nothing re-inserts what we delete.
+        while (persistQueue.tryReceive().isSuccess) {
+          Unit
+        }
         frameDao.deleteAll()
         positionDao.deleteAll()
         aircraftDao.deleteAll()
+        foldLock.withLock {
+          fold.reset()
+          dumpMaxCaptureMs = 0
+        }
       }
-      fold.reset()
-      dumpMaxCaptureMs = 0
     }
 
     // ------------------------------------------------------------- maintenance
@@ -523,7 +572,7 @@ class TrafficRepository
       val rows = aircraftDao.getAll()
       if (rows.isEmpty()) return
       val knownWords = frameDao.icaoWordPairs().groupBy({ it.icao }, { it.word }).mapValues { it.value.toSet() }
-      fold.seed(rows.map { it.toDomain() }, knownWords)
+      foldLock.withLock { fold.seed(rows.map { it.toDomain() }, knownWords) }
     }
 
     private suspend fun prune() {
@@ -543,8 +592,13 @@ class TrafficRepository
     private suspend fun pruneStaleAircraft() {
       val cutoff = System.currentTimeMillis() - MAX_AGE_MS
       val watched = subscriptionDao.getAll().map { it.icao }.toSet()
+      val boot = currentBoot.value
       aircraftDao.getAll().forEach { row ->
-        val stale = row.lastSeenWallMs in 1 until cutoff
+        // Rows that never got a wall estimate are only prunable when they also
+        // belong to a boot that is no longer current.
+        val stale =
+          row.lastSeenWallMs in 1 until cutoff ||
+            (row.lastSeenWallMs == 0L && row.boot != null && boot != null && row.boot != boot)
         if (stale && row.icao !in watched) {
           aircraftDao.delete(row.icao)
           frameDao.deleteForIcao(row.icao)
@@ -615,6 +669,7 @@ class TrafficRepository
       )
 
     private companion object {
+      const val STALE_HIT_MS = 15 * 60 * 1000L
       const val MAX_BATCH = 500
       const val PERSIST_QUEUE_CAPACITY = 10_000
       const val PRUNE_EVERY = 1_000
