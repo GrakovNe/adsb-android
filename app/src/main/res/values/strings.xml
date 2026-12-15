@@ -30,7 +30,6 @@
     </plurals>
     <string name="traffic_new">%1$d new</string>
     <string name="traffic_watch_remove">Stop watching %1$s</string>
-    <string name="card_menu">Actions</string>
     <string name="card_watch">Watch</string>
     <string name="card_unwatch">Unwatch</string>
 

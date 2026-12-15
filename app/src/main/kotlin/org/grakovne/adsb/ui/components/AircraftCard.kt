@@ -19,7 +19,6 @@ import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.automirrored.filled.TrendingFlat
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.Flight
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Star
@@ -27,18 +26,11 @@ import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.Terrain
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -80,7 +72,6 @@ fun AircraftCard(
   val emergency = aircraft.emergency != null && aircraft.emergency != 0L
   val onSurface = MaterialTheme.colorScheme.onSurface
   val onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
-  var cardMenuOpen by remember { mutableStateOf(false) }
 
   val units = LocalUnitSystem.current
   val metrics =
@@ -212,33 +203,19 @@ fun AircraftCard(
         }
 
         IconButton(
-          onClick = { cardMenuOpen = true },
-          modifier = Modifier.size(40.dp),
+          onClick = onWatchClick,
+          modifier =
+            Modifier
+              .size(40.dp)
+              .testTag(if (aircraft.watched) "watchOn_${aircraft.icao}" else "watchOff_${aircraft.icao}"),
         ) {
           Icon(
-            Icons.Filled.MoreVert,
-            contentDescription = stringResource(R.string.card_menu),
-            tint = onSurfaceVariant,
-          )
-        }
-        DropdownMenu(
-          expanded = cardMenuOpen,
-          onDismissRequest = { cardMenuOpen = false },
-        ) {
-          DropdownMenuItem(
-            onClick = {
-              onWatchClick()
-              cardMenuOpen = false
-            },
-            leadingIcon = {
-              Icon(
-                imageVector = if (aircraft.watched) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                contentDescription = null,
-                tint = if (aircraft.watched) LevelAmber else onSurfaceVariant,
-              )
-            },
-            trailingIcon = { Switch(checked = aircraft.watched, onCheckedChange = null) },
-            text = { Text(stringResource(if (aircraft.watched) R.string.card_unwatch else R.string.card_watch)) },
+            imageVector = if (aircraft.watched) Icons.Filled.Star else Icons.Outlined.StarBorder,
+            contentDescription =
+              stringResource(
+                if (aircraft.watched) R.string.card_unwatch else R.string.card_watch,
+              ),
+            tint = if (aircraft.watched) LevelAmber else onSurfaceVariant,
           )
         }
       }

@@ -13,18 +13,23 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -36,7 +41,6 @@ import org.grakovne.adsb.R
 import org.grakovne.adsb.channel.receiver.ConnectionState
 import org.grakovne.adsb.ui.components.AircraftCard
 import org.grakovne.adsb.ui.components.ConnectionDot
-import org.grakovne.adsb.ui.theme.LevelAmber
 import org.grakovne.adsb.viewmodel.TrafficViewModel
 
 /** The main list: search, watch filter, pull-to-refresh, every aircraft newest first. */
@@ -50,6 +54,7 @@ fun TrafficScreen(
   val connectionState by viewModel.connectionState.collectAsState()
   val query by viewModel.query.collectAsState()
   val watchedOnly by viewModel.watchedOnly.collectAsState()
+  var menuOpen by remember { mutableStateOf(false) }
   val refreshing by viewModel.refreshing.collectAsState()
   val airlineIndex by viewModel.airlineIndex.collectAsState()
 
@@ -75,13 +80,26 @@ fun TrafficScreen(
           )
         }
         IconButton(
-          onClick = { viewModel.setWatchedOnly(!watchedOnly) },
-          modifier = Modifier.testTag("watchedOnlyToggle"),
+          onClick = { menuOpen = true },
+          modifier = Modifier.testTag("watchedOnlyMenu"),
         ) {
           Icon(
-            imageVector = if (watchedOnly) Icons.Filled.Star else Icons.Outlined.StarBorder,
+            imageVector = Icons.Filled.MoreVert,
             contentDescription = stringResource(R.string.traffic_watched_only),
-            tint = if (watchedOnly) LevelAmber else MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+        DropdownMenu(
+          expanded = menuOpen,
+          onDismissRequest = { menuOpen = false },
+        ) {
+          DropdownMenuItem(
+            onClick = {
+              viewModel.setWatchedOnly(!watchedOnly)
+              menuOpen = false
+            },
+            trailingIcon = { Switch(checked = watchedOnly, onCheckedChange = null) },
+            text = { Text(stringResource(R.string.traffic_watched_only)) },
           )
         }
       }
