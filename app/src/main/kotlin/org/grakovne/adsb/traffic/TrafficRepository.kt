@@ -157,7 +157,6 @@ class TrafficRepository
 
     /** Last (boardNow, wallMs) anchor pair, once the phone clock met the board clock. */
     private val anchor = MutableStateFlow<Pair<Long, Long>?>(null)
-    private var dumpMaxCaptureMs = 0L
 
     private val _watchHits = MutableSharedFlow<WatchHit>(extraBufferCapacity = 32)
     val watchHits: SharedFlow<WatchHit> = _watchHits.asSharedFlow()
@@ -265,19 +264,21 @@ class TrafficRepository
 
     // ------------------------------------------------------------- ingest
 
-    /**
-     * A boot id the repository has not seen means the board rebooted: the
-     * monotonic epoch restarted, so the old clock anchor must go or every new
-     * capture converts to a negative wall time.
-     */
+    /** A boot id change between two authoritative signals means the board rebooted. */
     private fun noteBoot(bootId: String?) {
       if (bootId.isNullOrEmpty()) return
-      if (currentBoot.value == bootId) return
+      val previous = currentBoot.value
+      if (previous == bootId) return
       currentBoot.value = bootId
-      clock.resetForBoot()
-      anchor.value = null
-      latestBoardNow.value = null
-      dumpMaxCaptureMs = 0
+      // A proven reboot restarts the monotonic epoch, so the old anchor would
+      // convert every new capture to a negative wall time and must go. The first
+      // signal for a boot id never seen before may still match an anchor the live
+      // SXOBS stream already proved for this same epoch, so it keeps the anchor.
+      if (previous != null) {
+        clock.resetForBoot()
+        anchor.value = null
+        latestBoardNow.value = null
+      }
     }
 
     suspend fun ingestEvent(event: SxEvent) {
@@ -303,7 +304,6 @@ class TrafficRepository
 
         is SxEvent.DumpEnd -> {
           fold.noteDumpEnd()
-          anchorFromDump()
         }
 
         else -> {
@@ -320,15 +320,6 @@ class TrafficRepository
         latestBoardNow.value = it
       }
       val captured = record.captureMsValue
-      // The journal spans boots and the dump replays them mixed; only the
-      // current boot's captures may raise the anchor candidate. Under foldLock
-      // so clearTraffic's reset cannot be overwritten by a pre-wipe capture.
-      foldLock.withLock {
-        if (captured != null && record.boot == currentBoot.value && captured > dumpMaxCaptureMs) {
-          dumpMaxCaptureMs = captured
-        }
-      }
-
       val word = record.df17
       val boot = record.boot
       val block = record.block
@@ -412,14 +403,6 @@ class TrafficRepository
       val boardNow = latestBoardNow.value
       if (boardNow == null || captured == null) return true
       return boardNow - captured <= STALE_HIT_MS
-    }
-
-    /** A dump replays the whole journal; its newest capture is a decent clock anchor. */
-    private fun anchorFromDump() {
-      if (clock.isAnchored || dumpMaxCaptureMs <= 0) return
-      clock.note(dumpMaxCaptureMs, System.currentTimeMillis())
-      anchor.value = dumpMaxCaptureMs to System.currentTimeMillis()
-      latestBoardNow.value = dumpMaxCaptureMs
     }
 
     // ------------------------------------------------------------- persist
@@ -592,7 +575,6 @@ class TrafficRepository
         foldLock.withLock {
           persistGeneration++
           fold.reset()
-          dumpMaxCaptureMs = 0
         }
       }
     }

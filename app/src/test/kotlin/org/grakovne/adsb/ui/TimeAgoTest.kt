@@ -23,6 +23,7 @@ class TimeAgoTest {
         every { getString(R.string.traffic_ago_hours, any()) } answers { "${(args[1] as Array<*>)[0]} h ago" }
         every { getString(R.string.traffic_ago_days, any()) } answers { "${(args[1] as Array<*>)[0]} d ago" }
         every { getString(R.string.traffic_ago_previous) } returns "previous session"
+        every { getString(R.string.traffic_ago_no_clock) } returns "—"
       }
   }
 
@@ -51,19 +52,29 @@ class TimeAgoTest {
   fun `aircraft with a wall estimate age against it`() {
     // The wall path uses System.currentTimeMillis(), so anchor against the real clock.
     val ac = Aircraft(icao = "ABC123", lastSeenMs = 999, lastSeenWallMs = System.currentTimeMillis() - 120_000)
-    assertEquals("2 min ago", TimeAgo.formatAircraft(context, ac, boardNowMs = 0))
+    assertEquals("2 min ago", TimeAgo.formatAircraft(context, ac))
+  }
+
+  @Test
+  fun `the age advances with the now the caller passes`() {
+    // The UI ticker supplies `now`; the age must follow it, not a frozen stamp.
+    val ac = Aircraft(icao = "ABC123", lastSeenMs = 999, lastSeenWallMs = NOW - 59_000)
+    assertEquals("59 s ago", TimeAgo.formatAircraft(context, ac, nowMs = NOW))
+    assertEquals("1 min ago", TimeAgo.formatAircraft(context, ac, nowMs = NOW + 1_000))
   }
 
   @Test
   fun `aircraft from an older boot with no wall estimate say previous session`() {
     val ac = Aircraft(icao = "ABC123", lastSeenMs = 10, sessionStale = true)
-    assertEquals("previous session", TimeAgo.formatAircraft(context, ac, boardNowMs = NOW))
+    assertEquals("previous session", TimeAgo.formatAircraft(context, ac))
   }
 
   @Test
-  fun `current-boot aircraft without a wall estimate age against the board clock`() {
+  fun `current-boot aircraft without a wall estimate show no fabricated age`() {
+    // Ageing board stamps against the newest frame pins every age at zero;
+    // without an anchor there is no truthful age, so none is shown.
     val ac = Aircraft(icao = "ABC123", lastSeenMs = NOW - 30_000)
-    assertEquals("30 s ago", TimeAgo.formatAircraft(context, ac, boardNowMs = NOW))
+    assertEquals("—", TimeAgo.formatAircraft(context, ac, nowMs = NOW))
   }
 
   private companion object {

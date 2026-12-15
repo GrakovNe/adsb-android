@@ -92,9 +92,36 @@ shimmering images, adaptive headings).
         46 MB to 12-16 MB; added MapLibre JNI keep rules because R8 renaming the
         SDK's Java callbacks aborted libmaplibre.so on sprite load (minified-only
         crash the acceptance tier caught).
+- [x] **R7. Frozen-age bug hunt (user report, 2026-12-15).**
+      Symptom: after a manual refresh the age stayed "0 s ago" and frame counts
+      did not move. Field measurement on the real board (DIAG logs, socket
+      capture) plus code reading gave the chain: a dump replays hours of
+      SXLOG records; folding them inline delayed the live SXOBS lines that
+      carry the board clock, so until the flood drained there was no anchor and
+      the replayed old frames read as newest with fabricated ages; the dump
+      anchor ("journal newest capture == now") then pinned ages at zero after
+      quiet RF, and a late first Status wiped a live-proven anchor.
+      - Replay (SXLOG) now feeds a separate best-effort flow (DROP_OLDEST
+        buffer) so the live stream is never behind it; journal stays the truth
+        and the next dump backfills drops.
+      - noteBoot resets the anchor only on a proven reboot (boot id change).
+      - anchorFromDump removed; ages come from live board-now / SXCLOCK only.
+      - formatAircraft takes an explicit `now`; no-anchor aircraft show "—".
+      - Age text ticks at 1 Hz per visible card (TrafficAgeText), so ages
+        advance between data events.
+      - Tests: two integration tests red on the old code (anchor wipe, dump
+        anchor), unit tests for the now-plumbing and the no-clock branch;
+        emulator-verified: honest ages right after connect and ticking ages
+        with no interaction.
+      - Known issue left alone by user decision: intermittent minified-only
+        abort inside libmaplibre's onSpriteLoaded when the map tab is switched
+        away mid-load (SDK race; acceptance tier flaky on it).
 
 ## Progress log
 
+- 2026-12-15: R7 frozen-age fix shipped (replay/live split, anchor rules,
+  1 Hz age tick). Acceptance tier stays flaky on a pre-existing libmaplibre
+  race; deliberately untouched.
 - 2026-12-15: direction approved (variant B). Research done: lissen theme,
   FR24/FlightAware/Flighty card patterns, MapLibre+OpenFreeMap, OpenFlights
   airlines.dat format confirmed, MapLibre 13.7.1 is current.

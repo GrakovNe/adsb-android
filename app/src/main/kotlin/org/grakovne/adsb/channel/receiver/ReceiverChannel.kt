@@ -7,6 +7,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -98,6 +99,21 @@ class ReceiverChannel
 
     private val _events = MutableSharedFlow<SxEvent>(extraBufferCapacity = EVENT_BUFFER)
     val events: SharedFlow<SxEvent> = _events.asSharedFlow()
+
+    /**
+     * Journal replay (`SXLOG`) lines, separated from the live stream: a dump
+     * replays hours of records, and folding them inline would delay every live
+     * observation behind the flood — until the first live line lands there is no
+     * clock anchor and the UI has no truthful age to show. Best-effort by design:
+     * the board journal is the source of truth and the next dump backfills whatever
+     * a saturated buffer drops.
+     */
+    private val _historicalEvents =
+      MutableSharedFlow<SxEvent.Observation>(
+        extraBufferCapacity = HISTORICAL_BUFFER,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+      )
+    val historicalEvents: SharedFlow<SxEvent.Observation> = _historicalEvents.asSharedFlow()
 
     private val _lastStatus = MutableStateFlow<SxStatus?>(null)
     val lastStatus: StateFlow<SxStatus?> = _lastStatus.asStateFlow()
@@ -330,6 +346,10 @@ class ReceiverChannel
           Unit
         }
       }
+      if (event is SxEvent.Observation && SxLineParser.isLog(line)) {
+        _historicalEvents.tryEmit(event)
+        return
+      }
       emitEvent(event)
     }
 
@@ -389,6 +409,7 @@ class ReceiverChannel
       const val CHUNK = 8192
       const val MAX_LINE_BYTES = 8192
       const val EVENT_BUFFER = 16_384
+      const val HISTORICAL_BUFFER = 16_384
       const val CONNECT_TIMEOUT_MS = 4000
       const val READ_IDLE_TIMEOUT_MS = 150_000L
       const val STATUS_INTERVAL_MS = 60_000L

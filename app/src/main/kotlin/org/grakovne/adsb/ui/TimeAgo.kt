@@ -31,11 +31,14 @@ object TimeAgo {
   fun formatAircraft(
     context: Context,
     aircraft: Aircraft,
-    boardNowMs: Long = 0,
+    nowMs: Long = System.currentTimeMillis(),
   ): String {
     val wall = aircraft.lastSeenWallMs
-    if (wall > 0) return format(context, wall)
+    if (wall > 0) return format(context, wall, nowMs)
     if (aircraft.sessionStale) return context.getString(R.string.traffic_ago_previous)
-    return format(context, aircraft.lastSeenMs, nowMs = boardNowMs)
+    // No anchor and no stored wall: the board's monotonic stamps have no phone
+    // time to map onto, and ageing against the newest frame would pin every
+    // age at zero. Say so instead of inventing a timestamp.
+    return context.getString(R.string.traffic_ago_no_clock)
   }
 }

@@ -48,6 +48,7 @@ import org.grakovne.adsb.R
 import org.grakovne.adsb.directory.AirlineInfo
 import org.grakovne.adsb.directory.label
 import org.grakovne.adsb.traffic.Aircraft
+import org.grakovne.adsb.ui.TrafficAgeText
 import org.grakovne.adsb.ui.theme.ClimbGreen
 import org.grakovne.adsb.ui.theme.DescentRed
 import org.grakovne.adsb.ui.theme.LevelAmber
@@ -62,7 +63,6 @@ import java.util.Locale
 @Composable
 fun AircraftCard(
   aircraft: Aircraft,
-  ageText: String,
   airline: AirlineInfo? = null,
   onClick: () -> Unit,
   onWatchClick: () -> Unit,
@@ -178,11 +178,7 @@ fun AircraftCard(
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-          Text(
-            text = ageText,
-            style = MaterialTheme.typography.labelSmall,
-            color = onSurfaceVariant,
-          )
+          TrafficAgeText(aircraft)
           IconButton(
             onClick = onWatchClick,
             modifier =

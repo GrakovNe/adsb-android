@@ -33,6 +33,10 @@ class TrafficIngestor
       job =
         scope.launch(Dispatchers.IO) {
           repository.awaitStartup()
+          // The journal replay runs beside the live stream, never ahead of it:
+          // a flood of old records must not delay the lines that carry the
+          // board clock. Both paths serialise on the repository's fold lock.
+          launch { channel.historicalEvents.collect { event -> repository.ingestEvent(event) } }
           channel.events.collect { event -> repository.ingestEvent(event) }
         }
     }

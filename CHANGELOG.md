@@ -28,6 +28,28 @@
   12-16 MB instead of a 46 MB universal; MapLibre's JNI-referenced Java surface
   is kept unobfuscated so R8 cannot abort the native map at sprite load.
 
+### Age & receiver clock
+
+- The "N min ago" age no longer freezes at "0 s ago" after a refresh. A journal
+  dump replays hours of records, and folding them inline held every live
+  observation — and with it the board-clock anchor — behind the flood, so the
+  replayed old frames looked like the newest traffic with a fabricated age. The
+  replay now runs on a separate best-effort path that never delays the live
+  stream; the journal stays the source of truth and the next dump backfills.
+- The first boot signal (Ready/Status/Clock) no longer discards an anchor the
+  live SXOBS stream already proved for the same epoch; only a proven reboot
+  (a boot id change) resets it.
+- The dump's "newest journal capture == now" claim is gone: after a quiet RF
+  window that stamp is minutes stale and pinned every age at zero. Ages now
+  come only from live board-now lines and the SXCLOCK heartbeat.
+- Age strings tick every second while their screen is visible; before they only
+  changed when some data event happened to recompose the list.
+- An aircraft with no wall-clock anchor shows "—" instead of an invented age.
+
+Known issue: on the minified build an abort inside libmaplibre's sprite-loaded
+callback can still race a fast map-tab switch (pre-existing SDK race, not
+deterministic; the acceptance tier is flaky on it). Left untouched deliberately.
+
 ### Stats & help
 
 - DF17 type codes are shown with human-readable names ("Airborne velocity")

@@ -34,7 +34,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.grakovne.adsb.R
 import org.grakovne.adsb.channel.receiver.ConnectionState
-import org.grakovne.adsb.ui.TimeAgo
 import org.grakovne.adsb.ui.components.AircraftCard
 import org.grakovne.adsb.ui.components.ConnectionChip
 import org.grakovne.adsb.ui.theme.LevelAmber
@@ -53,7 +52,6 @@ fun TrafficScreen(
   val watchedOnly by viewModel.watchedOnly.collectAsState()
   val refreshing by viewModel.refreshing.collectAsState()
   val airlineIndex by viewModel.airlineIndex.collectAsState()
-  val context = androidx.compose.ui.platform.LocalContext.current
 
   Column(modifier = Modifier.fillMaxSize().testTag("trafficScreen")) {
     Row(
@@ -135,7 +133,6 @@ fun TrafficScreen(
           items(aircraft, key = { it.icao }) { ac ->
             AircraftCard(
               aircraft = ac,
-              ageText = TimeAgo.formatAircraft(context, ac, snapshot.boardNowMs),
               airline = airlineIndex.airlineFor(ac.callsign),
               onClick = { onAircraftClick(ac.icao) },
               onWatchClick = { viewModel.toggleWatch(ac.icao, ac.callsign, ac.watched) },

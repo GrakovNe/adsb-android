@@ -16,6 +16,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import org.grakovne.adsb.channel.receiver.SxEvent
 import org.grakovne.adsb.channel.receiver.SxLogRecord
+import org.grakovne.adsb.channel.receiver.SxStatus
 import org.grakovne.adsb.persistence.AdsbDatabase
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -230,6 +231,61 @@ class TrafficRepositoryIntegrationTest {
       assertEquals(38000L, ac.altitudes.last().ft)
       assertNotNull(ac.position)
       repo2.onDestroy()
+    }
+
+  @Test
+  fun firstStatusForABootKeepsTheAnchorTheLiveStreamProved() =
+    runBlocking {
+      // The board may tee live SXOBS before its status answer arrives; the first
+      // signal for this boot must not drop the anchor those lines proved.
+      repo.ingestEvent(observation(block = 1, captureMs = 1000, df17 = evenWord, boardNow = 5000))
+      val wallBefore =
+        withTimeout(5_000) {
+          while (repo.traffic.value.aircraft
+              .isEmpty()
+          ) {
+            delay(10)
+          }
+          repo.traffic.value.aircraft
+            .first()
+            .lastSeenWallMs
+        }
+      assertTrue(wallBefore > 0)
+
+      repo.ingestEvent(
+        SxEvent.Status(
+          SxStatus(bootId = "e259ca91", fields = emptyMap(), receivedAtMs = System.currentTimeMillis()),
+        ),
+      )
+      delay(300)
+
+      assertEquals(
+        wallBefore,
+        repo.traffic.value.aircraft
+          .first { it.icao == "40621D" }
+          .lastSeenWallMs,
+      )
+    }
+
+  @Test
+  fun dumpEndNeverClaimsAStaleJournalCaptureIsNow() =
+    runBlocking {
+      // Quiet RF: the boot is known, the replay carries current-boot frames but
+      // no board-now line. Stamping the journal's newest capture as "now" at
+      // SXEND would pin every age at zero until the next live line arrives.
+      repo.ingestEvent(
+        SxEvent.Status(SxStatus(bootId = "e259ca91", fields = emptyMap(), receivedAtMs = System.currentTimeMillis())),
+      )
+      repo.ingestEvent(observation(block = 1, captureMs = 1000, df17 = evenWord))
+      repo.ingestEvent(SxEvent.DumpEnd)
+      delay(300)
+
+      assertEquals(
+        0L,
+        repo.traffic.value.aircraft
+          .first { it.icao == "40621D" }
+          .lastSeenWallMs,
+      )
     }
 
   @Test
