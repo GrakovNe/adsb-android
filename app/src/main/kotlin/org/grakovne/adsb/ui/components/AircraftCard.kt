@@ -237,10 +237,9 @@ private fun CardMeta(
   Row(
     modifier = modifier,
     verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(4.dp),
+    horizontalArrangement = Arrangement.spacedBy(6.dp),
   ) {
     TrafficAgeText(aircraft)
-    Text(text = "·", style = MaterialTheme.typography.labelSmall, color = muted)
     Text(
       text = pluralStringResource(R.plurals.traffic_frames, aircraft.frameCount, aircraft.frameCount),
       style = MaterialTheme.typography.labelSmall,
