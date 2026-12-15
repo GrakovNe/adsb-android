@@ -382,7 +382,7 @@ class TrafficRepository
       icao: String,
       callsign: String?,
       watched: Boolean,
-    ) {
+    ) = dbLock.withLock {
       if (watched) {
         subscriptionDao.upsert(
           SubscriptionEntity(icao = icao.uppercase(), callsign = callsign, addedAtWallMs = System.currentTimeMillis()),

@@ -206,8 +206,9 @@ org.grakovne.adsb
       rewritten (aviation + Google UX); values-ru removed; testTags everywhere.
 - [x] P6. Export: JSON dump (SAF createDocument + FileProvider share),
       per-aircraft share; export builder unit tests.
-- [ ] P7. Engineering pass: R8 rules verified via `assembleMinified` +
-      acceptance run; battery pass (no wake locks, cadence, StrictMode debug);
+- [x] P7. Engineering pass: R8 rules verified via `assembleMinified` +
+      acceptance run (green on emulator); battery pass (no wake locks, LOW
+      importance FGS channel, 150 s socket idle, StrictMode in debug);
       docs/architecture.md with concurrency checklist answers (AGENTS.md rule).
 - [ ] P8. Emulator verification: AVD `adsb-dev` (android-37.0 google_apis
       x86_64), headless boot; install debug; run all androidTest; run
@@ -305,5 +306,8 @@ org.grakovne.adsb
      so the bottom bar hid itself on the map tab; compare substringBefore('?').
 - Integration clearTraffic test had a stateIn propagation race; now polls.
   KSP incremental snapshot glitch cleared by rm -rf app/build/kspCaches.
-- Next: P7 engineering (battery pass, docs/architecture.md), P8 emulator smoke
-  of all screens + screenshots, P9 review loop (>=3 runs), P10 coverage.
+- 2026-12-15: P7 done: StrictMode debug policy, docs/architecture.md (full
+  concurrency checklist), setWatched moved under dbLock so the repository's
+  "every mutation holds dbLock" claim is true.
+- Next: P8 emulator smoke of all screens + screenshots, P9 review loop (>=3
+  runs), P10 coverage.
