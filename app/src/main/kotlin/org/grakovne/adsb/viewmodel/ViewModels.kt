@@ -23,6 +23,7 @@ import org.grakovne.adsb.channel.receiver.ReceiverChannel
 import org.grakovne.adsb.channel.receiver.ReceiverPreferences
 import org.grakovne.adsb.channel.receiver.SxStatus
 import org.grakovne.adsb.common.ColorScheme
+import org.grakovne.adsb.common.UnitSystem
 import org.grakovne.adsb.directory.AircraftDirectory
 import org.grakovne.adsb.directory.AircraftIndex
 import org.grakovne.adsb.persistence.entity.PositionEntity
@@ -216,6 +217,13 @@ class SettingsViewModel
 
     val materialYou: StateFlow<Boolean> =
       preferences.materialYouFlow.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    val unitSystem: StateFlow<UnitSystem> =
+      preferences.unitSystemFlow.stateIn(viewModelScope, SharingStarted.Eagerly, preferences.getUnitSystem())
+
+    fun setUnitSystem(system: UnitSystem) {
+      viewModelScope.launch { preferences.saveUnitSystem(system) }
+    }
 
     val savedHost: StateFlow<String> =
       preferences.hostFlow.stateIn(viewModelScope, SharingStarted.Eagerly, preferences.getHost())

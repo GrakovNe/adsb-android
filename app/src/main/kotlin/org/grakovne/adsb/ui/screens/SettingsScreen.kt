@@ -48,6 +48,7 @@ import org.grakovne.adsb.R
 import org.grakovne.adsb.channel.receiver.ConnectionState
 import org.grakovne.adsb.common.ColorScheme
 import org.grakovne.adsb.common.LocalNetworkAccess
+import org.grakovne.adsb.common.UnitSystem
 import org.grakovne.adsb.ui.components.ConnectionChip
 import org.grakovne.adsb.viewmodel.SettingsViewModel
 
@@ -66,6 +67,7 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
   val notifyOnDetection by viewModel.notifyOnDetection.collectAsState()
   val notifyOnAltitude by viewModel.notifyOnAltitudeChange.collectAsState()
   val colorScheme by viewModel.colorScheme.collectAsState()
+  val unitSystem by viewModel.unitSystem.collectAsState()
   val materialYou by viewModel.materialYou.collectAsState()
   val watchlist by viewModel.watchlist.collectAsState()
 
@@ -315,6 +317,39 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
         checked = materialYou,
         onCheckedChange = viewModel::setMaterialYou,
         testTag = "materialYou",
+      )
+    }
+
+    HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
+
+    // ------------------------------------------------------------- measurements
+    SectionHeader(stringResource(R.string.settings_units))
+    Column(
+      modifier = Modifier.padding(horizontal = 16.dp),
+      verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      Text(stringResource(R.string.units_system), style = MaterialTheme.typography.bodyLarge)
+      SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+        val options =
+          listOf(
+            UnitSystem.IMPERIAL to stringResource(R.string.units_imperial),
+            UnitSystem.METRIC to stringResource(R.string.units_metric),
+          )
+        options.forEachIndexed { index, (system, label) ->
+          SegmentedButton(
+            selected = unitSystem == system,
+            onClick = { viewModel.setUnitSystem(system) },
+            shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
+            modifier = Modifier.testTag("units_${system.name}"),
+          ) {
+            Text(label)
+          }
+        }
+      }
+      Text(
+        text = stringResource(R.string.units_hint),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
     }
 

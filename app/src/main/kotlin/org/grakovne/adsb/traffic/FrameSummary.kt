@@ -1,9 +1,15 @@
 package org.grakovne.adsb.traffic
 
 import org.grakovne.adsb.adsb.Df17
+import org.grakovne.adsb.common.UnitSystem
+import org.grakovne.adsb.common.Units
+import kotlin.math.roundToLong
 
 /** One-line human summary of a decoded frame: the frame table, cards and export show it. */
-internal fun summarizeFrame(frame: Df17.Frame): String =
+internal fun summarizeFrame(
+  frame: Df17.Frame,
+  units: UnitSystem = UnitSystem.IMPERIAL,
+): String =
   buildString {
     when (frame.typeCode) {
       1L, 2L, 3L, 4L -> {
@@ -11,19 +17,21 @@ internal fun summarizeFrame(frame: Df17.Frame): String =
       }
 
       0L, 9L, 10L, 11L, 12L, 13L, 14L, 15L, 16L, 17L, 18L -> {
-        frame.altitudeFt?.let { append("ALT $it ft") } ?: append("ALT —")
+        append("ALT ${Units.altitude(frame.altitudeFt, units)}")
       }
 
       19L -> {
         frame.velocity?.let { v ->
           v.heading?.let { append("HDG %.1f° ".format(it)) }
-          v.speed?.let { append("$it ${v.speedType ?: ""} ".trim()) }
-          v.vs?.let { append("VS ${if (it > 0) "+" else ""}$it") }
+          v.speed?.let { append(Units.airspeed(it, v.speedType, units) + " ") }
+          v.vs?.let { append("VS ${Units.verticalSpeed(it, units)}") }
         }
       }
 
       20L, 21L, 22L -> {
-        frame.altitudeM?.let { append("GNSS $it m") }
+        frame.altitudeM?.let {
+          append("GNSS ${if (units == UnitSystem.METRIC) "$it m" else "${(it / 0.3048).roundToLong()} ft"}")
+        }
       }
 
       28L -> {
@@ -34,7 +42,7 @@ internal fun summarizeFrame(frame: Df17.Frame): String =
 
       29L -> {
         frame.target?.let { t ->
-          t.selAltFt?.let { append("AP $it ft ") }
+          t.selAltFt?.let { append("AP ${Units.altitude(it, units)} ") }
           t.qnhMbar?.let { append("QNH $it") }
         }
       }

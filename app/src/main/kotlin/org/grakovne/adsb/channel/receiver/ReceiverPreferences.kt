@@ -2,6 +2,7 @@ package org.grakovne.adsb.channel.receiver
 
 import kotlinx.coroutines.flow.Flow
 import org.grakovne.adsb.common.ColorScheme
+import org.grakovne.adsb.common.UnitSystem
 
 class ReceiverPreferences(
   private val store: PreferenceStore,
@@ -34,6 +35,14 @@ class ReceiverPreferences(
 
   val notifyOnAltitudeChangeFlow: Flow<Boolean> =
     store.flow(KEY_NOTIFY_ALTITUDE_CHANGE) { it.getBoolean(KEY_NOTIFY_ALTITUDE_CHANGE, false) }
+
+  val unitSystemFlow: Flow<UnitSystem> =
+    store.flow(KEY_UNIT_SYSTEM) {
+      it
+        .getString(KEY_UNIT_SYSTEM, UnitSystem.IMPERIAL.name)
+        ?.let { name -> runCatching { UnitSystem.valueOf(name) }.getOrNull() }
+        ?: UnitSystem.IMPERIAL
+    }
 
   fun getHost(): String = store.getString(KEY_HOST, DEFAULT_HOST) ?: DEFAULT_HOST
 
@@ -71,6 +80,14 @@ class ReceiverPreferences(
 
   fun saveNotifyOnAltitudeChange(enabled: Boolean) = store.putBoolean(KEY_NOTIFY_ALTITUDE_CHANGE, enabled)
 
+  fun getUnitSystem(): UnitSystem =
+    store
+      .getString(KEY_UNIT_SYSTEM, UnitSystem.IMPERIAL.name)
+      ?.let { runCatching { UnitSystem.valueOf(it) }.getOrNull() }
+      ?: UnitSystem.IMPERIAL
+
+  fun saveUnitSystem(system: UnitSystem) = store.putString(KEY_UNIT_SYSTEM, system.name)
+
   companion object {
     const val DEFAULT_HOST = "192.168.1.86"
     const val DEFAULT_PORT = 3333
@@ -82,5 +99,6 @@ class ReceiverPreferences(
     private const val KEY_WATCH_NOTIFICATIONS = "watch_notifications_enabled"
     private const val KEY_NOTIFY_DETECTION = "notify_on_detection"
     private const val KEY_NOTIFY_ALTITUDE_CHANGE = "notify_on_altitude_change"
+    private const val KEY_UNIT_SYSTEM = "unit_system"
   }
 }

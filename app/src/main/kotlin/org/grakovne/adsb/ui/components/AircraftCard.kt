@@ -45,9 +45,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.grakovne.adsb.R
+import org.grakovne.adsb.common.Units
 import org.grakovne.adsb.directory.AirlineInfo
 import org.grakovne.adsb.directory.label
 import org.grakovne.adsb.traffic.Aircraft
+import org.grakovne.adsb.ui.LocalUnitSystem
 import org.grakovne.adsb.ui.TrafficAgeText
 import org.grakovne.adsb.ui.theme.ClimbGreen
 import org.grakovne.adsb.ui.theme.DescentRed
@@ -73,6 +75,7 @@ fun AircraftCard(
   val onSurface = MaterialTheme.colorScheme.onSurface
   val onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
 
+  val units = LocalUnitSystem.current
   val metrics =
     buildList {
       aircraft.altitudes.lastOrNull()?.ft?.let { ft ->
@@ -87,13 +90,21 @@ fun AircraftCard(
             Icons.Outlined.Terrain,
             onSurfaceVariant,
             stringResource(R.string.aircraft_altitude),
-            String.format(Locale.ROOT, "%,d ft", ft),
+            Units.altitude(ft, units),
             color,
           ),
         )
       }
       aircraft.groundSpeed?.let {
-        add(Metric(Icons.Filled.Speed, onSurfaceVariant, stringResource(R.string.aircraft_ground_speed), "$it kt", onSurface))
+        add(
+          Metric(
+            Icons.Filled.Speed,
+            onSurfaceVariant,
+            stringResource(R.string.aircraft_ground_speed),
+            Units.groundSpeed(it, units),
+            onSurface,
+          ),
+        )
       }
       aircraft.verticalSpeed?.let { vs ->
         val color =
@@ -108,7 +119,7 @@ fun AircraftCard(
             vs < 0 -> Icons.AutoMirrored.Filled.TrendingDown
             else -> Icons.AutoMirrored.Filled.TrendingFlat
           }
-        add(Metric(icon, color, stringResource(R.string.aircraft_vs), String.format(Locale.ROOT, "%+d", vs), color))
+        add(Metric(icon, color, stringResource(R.string.aircraft_vs), Units.verticalSpeed(vs, units), color))
       }
       aircraft.track?.let {
         add(

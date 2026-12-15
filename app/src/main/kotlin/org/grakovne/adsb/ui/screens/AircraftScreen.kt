@@ -34,7 +34,11 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.launch
 import org.grakovne.adsb.R
+import org.grakovne.adsb.adsb.Df17
+import org.grakovne.adsb.common.Units
 import org.grakovne.adsb.directory.label
+import org.grakovne.adsb.traffic.summarizeFrame
+import org.grakovne.adsb.ui.LocalUnitSystem
 import org.grakovne.adsb.ui.TimeAgo
 import org.grakovne.adsb.ui.components.ChartPoint
 import org.grakovne.adsb.ui.components.InteractiveLineChart
@@ -60,6 +64,7 @@ fun AircraftScreen(
   val airlineIndex by viewModel.airlineIndex.collectAsState()
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
+  val units = LocalUnitSystem.current
   val live = detail.live
   val airline = airlineIndex.airlineFor(live?.callsign)
   val icao = live?.icao ?: ""
@@ -166,12 +171,12 @@ fun AircraftScreen(
               detail.altitudeTrail.map {
                 ChartPoint(xMs = if (it.wallMs > 0) it.wallMs else it.capturedMs, y = (it.altitudeFt ?: 0).toDouble())
               },
-            formatValue = { "${it.roundToLong()} ft" },
+            formatValue = { Units.altitude(it.roundToLong(), units) },
             formatTime = ::formatClockDate,
           )
           live.altitudeRange?.let { (min, max) ->
             Text(
-              text = "$min…$max ${stringResource(R.string.unit_ft)}",
+              text = "${Units.altitude(min, units)}…${Units.altitude(max, units)}",
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -183,7 +188,7 @@ fun AircraftScreen(
         tiles =
           buildList {
             live.altitudes.lastOrNull()?.ft?.let {
-              add(stringResource(R.string.aircraft_altitude) to "$it ${stringResource(R.string.unit_ft)}")
+              add(stringResource(R.string.aircraft_altitude) to Units.altitude(it, units))
             }
             live.heading?.let {
               add(stringResource(R.string.aircraft_heading) to String.format(Locale.ROOT, "%.1f°", it))
@@ -191,16 +196,15 @@ fun AircraftScreen(
             live.airspeed?.let {
               add(
                 stringResource(R.string.aircraft_speed) to
-                  "$it ${live.speedType ?: ""} ${stringResource(R.string.unit_kt)}".trim(),
+                  Units.airspeed(it, live.speedType, units),
               )
             }
             live.groundSpeed?.let {
-              add(stringResource(R.string.aircraft_ground_speed) to "$it ${stringResource(R.string.unit_kt)}")
+              add(stringResource(R.string.aircraft_ground_speed) to Units.groundSpeed(it, units))
             }
             live.verticalSpeed?.let {
               add(
-                stringResource(R.string.aircraft_vs) to
-                  String.format(Locale.ROOT, "%+d ${stringResource(R.string.unit_fpm)}", it),
+                stringResource(R.string.aircraft_vs) to Units.verticalSpeed(it, units),
               )
             }
             live.track?.let {
@@ -208,7 +212,7 @@ fun AircraftScreen(
             }
             live.squawk?.let { add(stringResource(R.string.aircraft_squawk) to it) }
             live.apAltitude?.let {
-              add(stringResource(R.string.aircraft_ap_alt) to "$it ${stringResource(R.string.unit_ft)}")
+              add(stringResource(R.string.aircraft_ap_alt) to Units.altitude(it, units))
             }
             live.qnh?.let {
               add(
@@ -277,7 +281,12 @@ fun AircraftScreen(
           verticalAlignment = Alignment.CenterVertically,
         ) {
           Text(
-            text = frame.summary.ifBlank { "TC${frame.typeCode}" },
+            text =
+              frame.word
+                ?.let { Df17.decode(it) }
+                ?.let { summarizeFrame(it, units) }
+                ?.ifBlank { null }
+                ?: frame.summary.ifBlank { "TC${frame.typeCode}" },
             style = MaterialTheme.typography.bodySmall,
             fontFamily = FontFamily.Monospace,
             modifier = Modifier.weight(1f),

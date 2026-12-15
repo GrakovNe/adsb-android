@@ -10,6 +10,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import org.grakovne.adsb.channel.receiver.ReceiverChannel
 import org.grakovne.adsb.channel.receiver.ReceiverPreferences
 import org.grakovne.adsb.common.LocalNetworkAccess
+import org.grakovne.adsb.ui.LocalUnitSystem
 import org.grakovne.adsb.ui.navigation.AppNavHost
 import org.grakovne.adsb.ui.navigation.AppNavigationService
 import org.grakovne.adsb.ui.navigation.aircraftRoute
@@ -51,20 +53,24 @@ class AppActivity : ComponentActivity() {
         preferences.colorSchemeFlow.collectAsState(initial = preferences.getColorScheme())
       val materialYou by
         preferences.materialYouFlow.collectAsState(initial = preferences.getMaterialYou())
+      val unitSystem by
+        preferences.unitSystemFlow.collectAsState(initial = preferences.getUnitSystem())
 
-      PocketAdsbTheme(colorScheme, materialYou) {
-        val navController = rememberNavController()
-        val navigationService = remember(navController) { AppNavigationService(navController) }
+      CompositionLocalProvider(LocalUnitSystem provides unitSystem) {
+        PocketAdsbTheme(colorScheme, materialYou) {
+          val navController = rememberNavController()
+          val navigationService = remember(navController) { AppNavigationService(navController) }
 
-        // UiAutomator sees testTags as view ids only when this platform
-        // semantics property is on; the acceptance suite relies on it.
-        Box(modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
-          AppNavHost(
-            navController = navController,
-            navigationService = navigationService,
-          )
-          RequestLocalNetworkAndConnect(channel)
-          NavigateToPendingAircraft(navController, pendingAircraft)
+          // UiAutomator sees testTags as view ids only when this platform
+          // semantics property is on; the acceptance suite relies on it.
+          Box(modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
+            AppNavHost(
+              navController = navController,
+              navigationService = navigationService,
+            )
+            RequestLocalNetworkAndConnect(channel)
+            NavigateToPendingAircraft(navController, pendingAircraft)
+          }
         }
       }
     }
