@@ -117,7 +117,9 @@ tasks.register<JacocoReport>("jacocoTestReport") {
     xml.required = true
     html.required = true
   }
-  val debugTree = fileTree("${layout.buildDirectory.get()}/tmp/kotlin-classes/debug")
+  // AGP 9 built-in Kotlin writes classes here, not tmp/kotlin-classes.
+  val debugTree =
+    fileTree("${layout.buildDirectory.get()}/intermediates/built_in_kotlinc/debug/compileDebugKotlin/classes")
   val mainSrc = "$projectDir/src/main/kotlin"
   sourceDirectories.setFrom(files(mainSrc))
   classDirectories.setFrom(debugTree)

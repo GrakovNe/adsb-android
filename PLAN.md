@@ -335,4 +335,11 @@ org.grakovne.adsb
   never-anchored stale-boot rows), L5 (refresh on IO), L6 (watch-hit
   freshness guard). Tests re-contracted: trail order, watch-hit pair wait,
   VM refresh waits. 77 unit / 21 integration / 2 acceptance green.
-- Next: P9 runs 2-3, P10 coverage.
+- 2026-12-15: P10 (partial, ahead of runs 2-3 finishing): jacoco report path
+  fixed for AGP 9 built-in Kotlin (was tmp/kotlin-classes, now
+  intermediates/built_in_kotlinc); unit-tier line coverage 17.7%; new unit
+  tests for Aircraft computed props and MapViewModel selection/trail. The
+  report is unit-tier by design: device tiers assert behaviour on-device and
+  no house project merges device exec into jacoco (documented in
+  docs/architecture.md).
+- Next: finish P9 runs 2-3 (blind run 2 in flight), final push.

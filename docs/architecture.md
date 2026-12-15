@@ -129,3 +129,11 @@ ingest backlog saturates, and those drops are counted in `ChannelStats.dropped`.
   UIAutomator suite driving the R8-minified build against a
   firmware-faithful `FakeReceiver` on the device loopback; proves Hilt, Room,
   kotlinx.serialization and Compose survive minification.
+
+Coverage: `./gradlew :app:jacocoTestReport` measures the **unit tier only**
+(AGP 9 built-in Kotlin classes live in `intermediates/built_in_kotlinc`, not
+`tmp/kotlin-classes`). The integration and acceptance tiers assert behaviour
+on-device instead of contributing line coverage; merging their exec files into
+this report would need a nonstandard agent-attachment pipeline that no house
+project uses. The unit tier covers the pure logic: protocol parsing, decoder,
+fold, clock, watch rules, export builder, view-model filters and map selection.
