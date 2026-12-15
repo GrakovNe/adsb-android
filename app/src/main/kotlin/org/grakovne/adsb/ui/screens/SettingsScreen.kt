@@ -144,7 +144,11 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Text(stringResource(R.string.connection_auto), style = MaterialTheme.typography.bodyLarge)
-        Switch(checked = autoConnect, onCheckedChange = viewModel::setAutoConnect)
+        Switch(
+          checked = autoConnect,
+          onCheckedChange = viewModel::setAutoConnect,
+          modifier = Modifier.testTag("autoConnectSwitch"),
+        )
       }
       if (isConnected) {
         Button(

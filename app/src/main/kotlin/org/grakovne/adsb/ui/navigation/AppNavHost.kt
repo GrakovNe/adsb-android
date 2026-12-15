@@ -78,7 +78,10 @@ fun AppNavHost(
   navigationService: AppNavigationService,
 ) {
   val backStackEntry by navController.currentBackStackEntryAsState()
-  val currentRoute = backStackEntry?.destination?.route
+  // The map destination carries an optional argument, so its route pattern
+  // ("map_screen?icao={icao}") never equals the tab's bare route; compare
+  // the part before "?" or the bar hides itself on the map tab.
+  val currentRoute = backStackEntry?.destination?.route?.substringBefore('?')
   val showBottomBar = tabs.any { it.route == currentRoute }
 
   Scaffold(

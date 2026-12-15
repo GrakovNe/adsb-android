@@ -26,3 +26,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "PocketAdsb"
 include(":app")
+include(":acceptanceTest")

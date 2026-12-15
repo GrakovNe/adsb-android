@@ -242,6 +242,14 @@ class TrafficRepositoryIntegrationTest {
       assertEquals(0, db.aircraftDao().count())
       assertEquals(0, db.positionDao().count())
       assertNotNull(db.subscriptionDao().get("40621D"))
+      // The traffic StateFlow propagates through stateIn asynchronously.
+      withTimeout(5_000) {
+        while (repo.traffic.value.aircraft
+            .isNotEmpty()
+        ) {
+          delay(10)
+        }
+      }
       assertTrue(
         repo.traffic.value.aircraft
           .isEmpty(),

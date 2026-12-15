@@ -204,7 +204,7 @@ org.grakovne.adsb
       charts, frames); map screen (osmdroid + trails); stats screen; settings
       (connection, notifications, appearance, data/export, about); EN strings
       rewritten (aviation + Google UX); values-ru removed; testTags everywhere.
-- [ ] P6. Export: JSON dump (SAF createDocument + FileProvider share),
+- [x] P6. Export: JSON dump (SAF createDocument + FileProvider share),
       per-aircraft share; export builder unit tests.
 - [ ] P7. Engineering pass: R8 rules verified via `assembleMinified` +
       acceptance run; battery pass (no wake locks, cadence, StrictMode debug);
@@ -287,5 +287,23 @@ org.grakovne.adsb
   ("previous session"), seed altitude merge fix. Emulator adsb-dev boots
   headless; app connects to REAL receiver 192.168.1.86:3333, shows live
   traffic, 0 reboot storms. connectedDebugAndroidTest: 21 tests, 0 failures.
-- Next: unit tests for DumpBuilder/TrafficViewModel/TimeAgo, :acceptanceTest
-  module, P7 engineering, P8 full smoke, P9 review loop, P10 coverage.
+- 2026-12-15: Unit tests committed+pushed (28d6e3a): DumpBuilder, TimeAgo
+  (varargs arrive at mocks as raw Object[]), TrafficViewModel filters/refresh.
+  76 unit tests green.
+- 2026-12-15: :acceptanceTest module (lissen minifiedTest mirror: com.android.test,
+  self-instrumenting, UIAutomator 2.4.1, FakeReceiver ServerSocket on device
+  127.0.0.1:3333 with firmware-faithful lines + book-example words). Two E2E
+  tests vs the R8-minified build: full journey (connect→live traffic→search→
+  detail→watch→stats→map→watchlist→disconnect/reconnect) and restart-with-Room-
+  seed. Both green on emulator-5554.
+- Acceptance found and fixed three real bugs:
+  1. Compose 1.13 gates testTag→viewId behind testTagsAsResourceId; enabled at
+     the AppActivity root (UiAutomator sees bare-tag view ids).
+  2. observeDetail never merged the watch flag — detail star never lit and
+     could not un-star; now combined with watchedIcaos.
+  3. Map route pattern "map_screen?icao={icao}" never matched the tab route,
+     so the bottom bar hid itself on the map tab; compare substringBefore('?').
+- Integration clearTraffic test had a stateIn propagation race; now polls.
+  KSP incremental snapshot glitch cleared by rm -rf app/build/kspCaches.
+- Next: P7 engineering (battery pass, docs/architecture.md), P8 emulator smoke
+  of all screens + screenshots, P9 review loop (>=3 runs), P10 coverage.

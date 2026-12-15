@@ -16,6 +16,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.navigation.compose.rememberNavController
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -54,7 +56,9 @@ class AppActivity : ComponentActivity() {
         val navController = rememberNavController()
         val navigationService = remember(navController) { AppNavigationService(navController) }
 
-        Box(modifier = Modifier.fillMaxSize()) {
+        // UiAutomator sees testTags as view ids only when this platform
+        // semantics property is on; the acceptance suite relies on it.
+        Box(modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
           AppNavHost(
             navController = navController,
             navigationService = navigationService,

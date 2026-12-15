@@ -400,7 +400,12 @@ class TrafficRepository
         frameDao.observeRecent(icao, 100),
         frameDao.observeAltitudeTrail(icao, 500),
         positionDao.observeTrail(icao, 300),
-      ) { live, recent, altitude, trail -> AircraftDetail(live, recent, altitude, trail) }
+        watchedIcaos,
+      ) { live, recent, altitude, trail, watched ->
+        // The fold carries no watch state; merge it here so the detail
+        // screen's star reflects (and can toggle) the subscription.
+        AircraftDetail(live?.copy(watched = live.icao in watched), recent, altitude, trail)
+      }
 
     fun observeStats(): Flow<StatsSnapshot> =
       combine(
