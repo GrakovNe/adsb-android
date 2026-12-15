@@ -54,7 +54,7 @@ class TrafficFlowE2ETest {
 
   @Test
   fun storedTrafficSurvivesRestart() =
-    withAdsbApp {
+    withAdsbApp { receiver ->
       openTab("Settings")
       connectToFake()
       openTab("Traffic")
@@ -63,9 +63,11 @@ class TrafficFlowE2ETest {
 
       // Let the batched persist loop flush before pulling the process.
       Thread.sleep(3_000)
-      device.executeShellCommand("am force-stop $TARGET_PACKAGE")
 
-      // The saved host auto-reconnects and Room seeds the list from disk.
+      // The board disappears for good: after the restart nothing but Room
+      // can put the aircraft back on screen.
+      receiver.close()
+      device.executeShellCommand("am force-stop $TARGET_PACKAGE")
       startApp(TARGET_PACKAGE)
       waitForAppToBeVisible(TARGET_PACKAGE)
       tag("trafficScreen")

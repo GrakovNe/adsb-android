@@ -309,5 +309,12 @@ org.grakovne.adsb
 - 2026-12-15: P7 done: StrictMode debug policy, docs/architecture.md (full
   concurrency checklist), setWatched moved under dbLock so the repository's
   "every mutation holds dbLock" claim is true.
-- Next: P8 emulator smoke of all screens + screenshots, P9 review loop (>=3
-  runs), P10 coverage.
+- 2026-12-15: P8 smoke found a real bug: TrafficRepository was never bound
+  into Set<RunningComponent>, so its onCreate (seed + persist loop) never ran
+  in the app — the DB stayed empty while the fold lived off live/dump traffic,
+  and the acceptance restart test passed only because the fake re-emitted.
+  Fixed (bind in ChannelModule), persistLoop failures now log instead of being
+  swallowed, restart test made honest (receiver closed before restart, so only
+  Room can seed). Emulator: 84 frames / 8 aircraft persisted against the real
+  receiver; all screens smoke-shot.
+- Next: P9 review loop (>=3 runs), P10 coverage.

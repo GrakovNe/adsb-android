@@ -1,6 +1,7 @@
 package org.grakovne.adsb.traffic
 
 import androidx.room.withTransaction
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -40,6 +41,7 @@ import org.grakovne.adsb.persistence.entity.AircraftEntity
 import org.grakovne.adsb.persistence.entity.FrameEntity
 import org.grakovne.adsb.persistence.entity.PositionEntity
 import org.grakovne.adsb.persistence.entity.SubscriptionEntity
+import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -221,6 +223,12 @@ class TrafficRepository
       persistJob =
         scope.launch {
           runCatching { persistLoop() }
+            .onFailure {
+              // Swallowing this silently once hid a dead persist loop for a
+              // whole release cycle; a dying loop must be visible.
+              if (it is CancellationException) throw it
+              Timber.e(it, "persist loop died")
+            }
         }
     }
 

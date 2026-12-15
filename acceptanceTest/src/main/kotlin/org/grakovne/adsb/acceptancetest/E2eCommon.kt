@@ -66,7 +66,7 @@ fun <T> UiAutomatorTestScope.onFreshTag(
 fun UiAutomatorTestScope.clickTag(tag: String) = onFreshTag(tag) { it.click() }
 
 /** The whole acceptance flow: fake receiver up, app data cleared, app on screen. */
-fun withAdsbApp(block: UiAutomatorTestScope.() -> Unit) {
+fun withAdsbApp(block: UiAutomatorTestScope.(FakeReceiver) -> Unit) {
   uiAutomator {
     // A wedged ANR dialog from a previous test would cover the app window.
     device.executeShellCommand("settings put global hide_error_dialogs 1")
@@ -81,7 +81,7 @@ fun withAdsbApp(block: UiAutomatorTestScope.() -> Unit) {
       startApp(TARGET_PACKAGE)
       waitForAppToBeVisible(TARGET_PACKAGE)
       tag("trafficScreen")
-      block()
+      block(receiver)
     } finally {
       receiver.close()
       device.executeShellCommand("am force-stop $TARGET_PACKAGE")
