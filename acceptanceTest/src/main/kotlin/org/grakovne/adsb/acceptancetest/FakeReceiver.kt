@@ -139,9 +139,13 @@ class FakeReceiver(
     socket: Socket,
     line: String,
   ) {
+    // The emit thread and the client's command loop both write to this
+    // socket; unsynchronised, two lines can interleave mid-write.
     runCatching {
-      socket.getOutputStream().write((line + "\n").toByteArray(Charsets.UTF_8))
-      socket.getOutputStream().flush()
+      synchronized(socket) {
+        socket.getOutputStream().write((line + "\n").toByteArray(Charsets.UTF_8))
+        socket.getOutputStream().flush()
+      }
     }
   }
 

@@ -5,6 +5,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -105,8 +107,9 @@ private class PersistItem(
  * The single writer between the receiver channel and the database.
  *
  * Concurrency model (one place to audit):
- * - [ingestEvent] runs on the ingest collector only; the fold is touched there and
- *   nowhere else, so fold state needs no locking.
+ * - [ingestEvent] runs on the ingest collector (Dispatchers.IO); seed and clear
+ *   touch the fold from other coroutines, so fold mutations serialise on
+ *   [foldLock], which is never held across the persist-queue send.
  * - Every database mutation happens inside [dbLock]: the batched persist loop,
  *   pruning, seeding and clear-all serialize on it. The board journal is the durable
  *   source of truth, so a lost persist batch is healed by the next dump backfill.
@@ -133,6 +136,10 @@ class TrafficRepository
     private val subscriptionDao: SubscriptionDao = database.subscriptionDao()
 
     private val dbLock = Mutex()
+
+    // Bumped by clearTraffic: a batch received before the wipe must not
+    // insert after it, or wiped aircraft resurrect in the database.
+    private var persistGeneration = 0
 
     // Ingest runs on IO now; clear/seed must not mutate the fold underneath it.
     private val foldLock = Mutex()
@@ -225,13 +232,14 @@ class TrafficRepository
         }
       persistJob =
         scope.launch {
-          runCatching { persistLoop() }
-            .onFailure {
-              // Swallowing this silently once hid a dead persist loop for a
-              // whole release cycle; a dying loop must be visible.
-              if (it is CancellationException) throw it
-              Timber.e(it, "persist loop died")
-            }
+          // A dead loop freezes ingest forever (the queue suspends when
+          // full), so restart it instead of giving up after one failure.
+          while (coroutineContext.isActive) {
+            val failure = runCatching { persistLoop() }.exceptionOrNull() ?: break
+            if (failure is CancellationException) throw failure
+            Timber.e(failure, "persist loop died; restarting in 1 s")
+            delay(1_000)
+          }
         }
     }
 
@@ -261,6 +269,7 @@ class TrafficRepository
       clock.resetForBoot()
       anchor.value = null
       latestBoardNow.value = null
+      dumpMaxCaptureMs = 0
     }
 
     suspend fun ingestEvent(event: SxEvent) {
@@ -303,7 +312,12 @@ class TrafficRepository
         latestBoardNow.value = it
       }
       val captured = record.captureMsValue
-      if (captured != null && captured > dumpMaxCaptureMs) dumpMaxCaptureMs = captured
+      // The journal spans boots and the dump replays them mixed; only the
+      // current boot's captures may raise the anchor candidate. Written only
+      // from the ingest coroutine; clearTraffic resets it under foldLock.
+      if (captured != null && record.boot == currentBoot.value && captured > dumpMaxCaptureMs) {
+        dumpMaxCaptureMs = captured
+      }
 
       val word = record.df17
       val boot = record.boot
@@ -407,7 +421,9 @@ class TrafficRepository
         while (batch.size < MAX_BATCH) {
           batch.add(persistQueue.tryReceive().getOrNull() ?: break)
         }
+        val generation = persistGeneration
         dbLock.withLock {
+          if (generation != persistGeneration) return@withLock
           database.withTransaction {
             batch.mapNotNull { it.frame }.let { if (it.isNotEmpty()) frameDao.insertAll(it) }
             batch.mapNotNull { it.position }.let { if (it.isNotEmpty()) positionDao.insertAll(it) }
@@ -490,10 +506,11 @@ class TrafficRepository
         )
       }
 
+    /** Chronological trail; the DAO query is newest-first so LIMIT keeps recent rows. */
     fun observePositionTrail(
       icao: String,
       limit: Int = 300,
-    ): Flow<List<PositionEntity>> = positionDao.observeTrail(icao, limit)
+    ): Flow<List<PositionEntity>> = positionDao.observeTrail(icao, limit).map { it.reversed() }
 
     /** Full JSON dump of everything stored; receiver context comes from the caller. */
     suspend fun buildDumpJson(
@@ -559,6 +576,7 @@ class TrafficRepository
         frameDao.deleteAll()
         positionDao.deleteAll()
         aircraftDao.deleteAll()
+        persistGeneration++
         foldLock.withLock {
           fold.reset()
           dumpMaxCaptureMs = 0

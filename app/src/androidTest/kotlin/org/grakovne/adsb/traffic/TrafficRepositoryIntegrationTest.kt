@@ -207,7 +207,9 @@ class TrafficRepositoryIntegrationTest {
   fun restartSeedsTheFoldFromTheDatabase() =
     runBlocking {
       ingestPair()
-      awaitPersisted { db.aircraftDao().get("40621D") != null }
+      // Wait for BOTH frames, not just the row: the first persist batch may
+      // land with only the first frame and upsert frameCount again later.
+      awaitPersisted { db.aircraftDao().get("40621D")?.frameCount == 2 }
 
       // A fresh process: new fold, new clock, same database.
       val repo2 = TrafficRepository(scope, db, TrafficStoreImpl(), BoardClock())

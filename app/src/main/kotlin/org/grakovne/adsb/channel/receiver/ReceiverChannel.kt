@@ -187,7 +187,12 @@ class ReceiverChannel
           while (wantConnected) {
             _state.value = ConnectionState.Connecting(sessionHost, sessionPort, attempt)
             val failure = runCatching { runSession() }.exceptionOrNull()
-            if (!wantConnected) return@launch
+            if (!wantConnected) {
+              // A disconnect racing the session can leave the state at
+              // Connected; the loop exit owns the final reset.
+              _state.value = ConnectionState.Idle
+              return@launch
+            }
             if (failure is CancellationException) return@launch
             if (failure != null) {
               Timber.w(failure, "receiver session on $sessionHost:$sessionPort failed")
@@ -218,11 +223,19 @@ class ReceiverChannel
     private suspend fun runSession() {
       val s = Socket()
       socket = s
+      if (socket !== s) {
+        // Superseded between publish and connect: close our own socket so it
+        // cannot leak while a newer session owns the field.
+        runCatching { s.close() }
+        return
+      }
       try {
         s.connect(InetSocketAddress(sessionHost, sessionPort), CONNECT_TIMEOUT_MS)
         s.tcpNoDelay = true
         s.soTimeout = READ_IDLE_TIMEOUT_MS.toInt()
-        _state.value = ConnectionState.Connected(sessionHost, sessionPort, System.currentTimeMillis())
+        if (wantConnected) {
+          _state.value = ConnectionState.Connected(sessionHost, sessionPort, System.currentTimeMillis())
+        }
         sendCommand("status")
         sendCommand("dump")
         val statusJob =

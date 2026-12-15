@@ -342,4 +342,13 @@ org.grakovne.adsb
   report is unit-tier by design: device tiers assert behaviour on-device and
   no house project merges device exec into jacoco (documented in
   docs/architecture.md).
-- Next: finish P9 runs 2-3 (blind run 2 in flight), final push.
+- 2026-12-15: P9 run 2 merged (blind: no critical/high; self agreed). Fixed:
+  M1 dumpMaxCaptureMs boot-filtered + reset on boot change (stale-epoch dump
+  anchor), L1 persistGeneration guard against clear-resurrection, L2 persist
+  loop restart supervisor (dead loop used to freeze ingest), L3 socket races
+  (superseded-before-connect guard, conditional Connected, loop-exit Idle
+  reset), L4 observePositionTrail chronological at the repo boundary, T1 stale
+  KDoc, T3 icon cache keyed by context + capped. FakeReceiver writes
+  synchronised (emit thread vs client loop). Test race closed: restart test
+  waits for frameCount==2, not row existence. 80/21/2 green.
+- Next: P9 run 3 (self + blind), stop when both clean.

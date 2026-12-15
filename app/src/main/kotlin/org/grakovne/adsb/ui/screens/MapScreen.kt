@@ -55,7 +55,8 @@ fun MapScreen(
   val selectedAircraft = positioned.firstOrNull { it.icao == selected }
 
   val markers = remember { HashMap<String, Marker>() }
-  val icons = remember { HashMap<String, android.graphics.drawable.Drawable>() }
+  // Keyed by context: drawables inflated from a stale context must not survive it.
+  val icons = remember(context) { HashMap<String, android.graphics.drawable.Drawable>() }
   var fitted by remember { mutableStateOf(false) }
 
   val mapView =
@@ -170,6 +171,8 @@ fun MapScreen(
   }
 }
 
+private const val MAX_CACHED_ICONS = 512
+
 private fun syncMarkers(
   map: MapView,
   aircraft: List<Aircraft>,
@@ -178,6 +181,7 @@ private fun syncMarkers(
   selected: String?,
   onSelect: (String) -> Unit,
 ) {
+  if (icons.size > MAX_CACHED_ICONS) icons.clear()
   val alive = aircraft.map { it.icao }.toSet()
   markers.keys.filter { it !in alive }.forEach { icao ->
     markers.remove(icao)?.let { map.overlays.remove(it) }
