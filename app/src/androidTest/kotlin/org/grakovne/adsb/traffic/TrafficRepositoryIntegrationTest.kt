@@ -121,8 +121,15 @@ class TrafficRepositoryIntegrationTest {
       awaitPersisted { db.positionDao().count() >= 1 }
       val trail = db.positionDao().observeTrail("40621D", 10).first()
       assertEquals(1, trail.size)
-      assertEquals(52.2572, trail[0].lat, 0.0001)
-      assertEquals(3.9194, trail[0].lon, 0.0001)
+      // The fold keeps the newest frame of the pair, which is the odd one here;
+      // the book's even-frame position anchors the pair itself.
+      val expected =
+        org.grakovne.adsb.adsb.Df17
+          .globalPosition(evenWord, oddWord)!!
+      assertEquals(expected.latOdd, trail[0].lat, 1e-9)
+      assertEquals(expected.lonOdd, trail[0].lon, 1e-9)
+      assertEquals(52.2572, expected.latEven, 0.0001)
+      assertEquals(3.9194, expected.lonEven, 0.0001)
     }
 
   @Test

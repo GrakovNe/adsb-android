@@ -26,6 +26,15 @@ class ReceiverPreferences(
   val materialYouFlow: Flow<Boolean> =
     store.flow(KEY_MATERIAL_YOU) { it.getBoolean(KEY_MATERIAL_YOU, false) }
 
+  val watchNotificationsFlow: Flow<Boolean> =
+    store.flow(KEY_WATCH_NOTIFICATIONS) { it.getBoolean(KEY_WATCH_NOTIFICATIONS, true) }
+
+  val notifyOnDetectionFlow: Flow<Boolean> =
+    store.flow(KEY_NOTIFY_DETECTION) { it.getBoolean(KEY_NOTIFY_DETECTION, true) }
+
+  val notifyOnAltitudeChangeFlow: Flow<Boolean> =
+    store.flow(KEY_NOTIFY_ALTITUDE_CHANGE) { it.getBoolean(KEY_NOTIFY_ALTITUDE_CHANGE, false) }
+
   fun getHost(): String = store.getString(KEY_HOST, DEFAULT_HOST) ?: DEFAULT_HOST
 
   fun saveHost(host: String) = store.putString(KEY_HOST, host)
@@ -50,6 +59,18 @@ class ReceiverPreferences(
 
   fun saveMaterialYou(enabled: Boolean) = store.putBoolean(KEY_MATERIAL_YOU, enabled)
 
+  fun getWatchNotifications(): Boolean = store.getBoolean(KEY_WATCH_NOTIFICATIONS, true)
+
+  fun saveWatchNotifications(enabled: Boolean) = store.putBoolean(KEY_WATCH_NOTIFICATIONS, enabled)
+
+  fun getNotifyOnDetection(): Boolean = store.getBoolean(KEY_NOTIFY_DETECTION, true)
+
+  fun saveNotifyOnDetection(enabled: Boolean) = store.putBoolean(KEY_NOTIFY_DETECTION, enabled)
+
+  fun getNotifyOnAltitudeChange(): Boolean = store.getBoolean(KEY_NOTIFY_ALTITUDE_CHANGE, false)
+
+  fun saveNotifyOnAltitudeChange(enabled: Boolean) = store.putBoolean(KEY_NOTIFY_ALTITUDE_CHANGE, enabled)
+
   companion object {
     const val DEFAULT_HOST = "192.168.1.86"
     const val DEFAULT_PORT = 3333
@@ -58,5 +79,8 @@ class ReceiverPreferences(
     private const val KEY_AUTO_CONNECT = "receiver_auto_connect"
     private const val KEY_COLOR_SCHEME = "preferred_color_scheme"
     private const val KEY_MATERIAL_YOU = "material_you_enabled"
+    private const val KEY_WATCH_NOTIFICATIONS = "watch_notifications_enabled"
+    private const val KEY_NOTIFY_DETECTION = "notify_on_detection"
+    private const val KEY_NOTIFY_ALTITUDE_CHANGE = "notify_on_altitude_change"
   }
 }

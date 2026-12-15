@@ -10,8 +10,9 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Flight
-import androidx.compose.material.icons.filled.MonitorHeart
-import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -31,11 +32,14 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.navArgument
 import org.grakovne.adsb.R
 import org.grakovne.adsb.ui.screens.AircraftScreen
-import org.grakovne.adsb.ui.screens.ConnectionScreen
-import org.grakovne.adsb.ui.screens.StatusScreen
+import org.grakovne.adsb.ui.screens.MapScreen
+import org.grakovne.adsb.ui.screens.SettingsScreen
+import org.grakovne.adsb.ui.screens.StatsScreen
 import org.grakovne.adsb.ui.screens.TrafficScreen
-import org.grakovne.adsb.viewmodel.ConnectionViewModel
-import org.grakovne.adsb.viewmodel.StatusViewModel
+import org.grakovne.adsb.viewmodel.AircraftDetailViewModel
+import org.grakovne.adsb.viewmodel.MapViewModel
+import org.grakovne.adsb.viewmodel.SettingsViewModel
+import org.grakovne.adsb.viewmodel.StatsViewModel
 import org.grakovne.adsb.viewmodel.TrafficViewModel
 
 private val enterTransition: EnterTransition =
@@ -62,9 +66,10 @@ private data class Tab(
 
 private val tabs =
   listOf(
-    Tab(ROUTE_TRAFFIC, R.string.traffic_title, Icons.Filled.Flight),
-    Tab(ROUTE_STATUS, R.string.status_title, Icons.Filled.MonitorHeart),
-    Tab(ROUTE_CONNECTION, R.string.connection_title, Icons.Filled.Wifi),
+    Tab(ROUTE_TRAFFIC, R.string.tab_traffic, Icons.Filled.Flight),
+    Tab(ROUTE_MAP, R.string.tab_map, Icons.Filled.Map),
+    Tab(ROUTE_STATS, R.string.tab_stats, Icons.Filled.Insights),
+    Tab(ROUTE_SETTINGS, R.string.tab_settings, Icons.Filled.Settings),
   )
 
 @Composable
@@ -109,26 +114,47 @@ fun AppNavHost(
         )
       }
 
-      composable(ROUTE_STATUS) {
-        val viewModel: StatusViewModel = hiltViewModel()
-        StatusScreen(viewModel = viewModel)
+      composable(
+        route = ROUTE_MAP_PATTERN,
+        arguments =
+          listOf(
+            navArgument(ARG_ICAO) {
+              type = NavType.StringType
+              nullable = true
+              defaultValue = null
+            },
+          ),
+      ) { entry ->
+        val viewModel: MapViewModel = hiltViewModel()
+        val preselect = entry.arguments?.getString(ARG_ICAO)
+        androidx.compose.runtime.LaunchedEffect(preselect) {
+          if (preselect != null) viewModel.select(preselect)
+        }
+        MapScreen(
+          viewModel = viewModel,
+          onAircraftClick = navigationService::showAircraft,
+        )
       }
 
-      composable(ROUTE_CONNECTION) {
-        val viewModel: ConnectionViewModel = hiltViewModel()
-        ConnectionScreen(viewModel = viewModel)
+      composable(ROUTE_STATS) {
+        val viewModel: StatsViewModel = hiltViewModel()
+        StatsScreen(viewModel = viewModel)
+      }
+
+      composable(ROUTE_SETTINGS) {
+        val viewModel: SettingsViewModel = hiltViewModel()
+        SettingsScreen(viewModel = viewModel)
       }
 
       composable(
         route = ROUTE_AIRCRAFT_PATTERN,
         arguments = listOf(navArgument(ARG_ICAO) { type = NavType.StringType }),
-      ) { entry ->
-        val icao = entry.arguments?.getString(ARG_ICAO).orEmpty()
-        val viewModel: TrafficViewModel = hiltViewModel()
+      ) {
+        val viewModel: AircraftDetailViewModel = hiltViewModel()
         AircraftScreen(
-          icao = icao,
           viewModel = viewModel,
           onBack = navigationService::goBack,
+          onShowOnMap = { icao -> navigationService.showMap(icao) },
         )
       }
     }

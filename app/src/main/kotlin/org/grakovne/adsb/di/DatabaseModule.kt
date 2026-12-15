@@ -17,5 +17,9 @@ object DatabaseModule {
   @Singleton
   fun database(
     @ApplicationContext context: Context,
-  ): AdsbDatabase = Room.databaseBuilder(context, AdsbDatabase::class.java, AdsbDatabase.NAME).build()
+  ): AdsbDatabase =
+    Room
+      .databaseBuilder(context, AdsbDatabase::class.java, AdsbDatabase.NAME)
+      .addMigrations(AdsbDatabase.MIGRATION_1_2)
+      .build()
 }

@@ -2,55 +2,90 @@
 <resources>
     <string name="app_name">Pocket ADS-B</string>
 
-    <!-- Connection screen -->
-    <string name="connection_title">Receiver</string>
-    <string name="connection_host">Receiver address</string>
-    <string name="connection_port">Port</string>
-    <string name="connection_auto">Connect on startup</string>
-    <string name="connection_connect">Connect</string>
-    <string name="connection_disconnect">Disconnect</string>
-    <string name="connection_save">Save</string>
-    <string name="status_connected">Connected</string>
-    <string name="status_connecting">Connecting…</string>
-    <string name="status_disconnected">Not connected</string>
-    <string name="status_failed">Connection failed: %1$s</string>
-    <string name="connection_hint">At home the board answers on the home network (APSTA). In the field join its Wi-Fi: T3S3-ADSB.</string>
-    <string name="connection_permission_needed">Android 17+ blocks local network access until it is allowed. Grant the permission when prompted — without it the receiver is unreachable.</string>
-    <string name="connection_host_saved">Address saved</string>
+    <!-- Bottom navigation -->
+    <string name="tab_traffic">Traffic</string>
+    <string name="tab_map">Map</string>
+    <string name="tab_stats">Stats</string>
+    <string name="tab_settings">Settings</string>
 
     <!-- Traffic screen -->
     <string name="traffic_title">Traffic</string>
-    <string name="traffic_refresh">Refresh journal</string>
-    <string name="traffic_empty">Nothing caught yet.\nThe receiver sends its journal right after you connect.</string>
-    <string name="traffic_empty_connected">Listening. The journal is empty — fly over the sky and pull to refresh.</string>
+    <string name="traffic_search_hint">Search callsign or ICAO</string>
+    <string name="traffic_search_clear">Clear search</string>
+    <string name="traffic_watched_only">Watched only</string>
+    <string name="traffic_refresh">Refresh</string>
+    <string name="traffic_empty">No aircraft yet.\nThe receiver sends its journal right after you connect.</string>
+    <string name="traffic_empty_connected">Listening. Nothing caught yet — fly over the sky.</string>
+    <string name="traffic_empty_search">No aircraft match your search.</string>
+    <string name="traffic_empty_watched">No watched flights in range yet.\nStar an aircraft to watch it.</string>
     <string name="traffic_ago_never">not seen yet</string>
-    <string name="traffic_ago_seconds">sec ago</string>
-    <string name="traffic_ago_minutes">min ago</string>
-    <string name="traffic_ago_hours">h ago</string>
-    <string name="traffic_frames">frames</string>
-    <string name="traffic_new">new: %1$d</string>
+    <string name="traffic_ago_seconds">%1$d s ago</string>
+    <string name="traffic_ago_minutes">%1$d min ago</string>
+    <string name="traffic_ago_hours">%1$d h ago</string>
+    <string name="traffic_ago_days">%1$d d ago</string>
+    <string name="traffic_ago_previous">previous session</string>
+    <plurals name="traffic_frames">
+        <item quantity="one">%1$d frame</item>
+        <item quantity="other">%1$d frames</item>
+    </plurals>
+    <string name="traffic_new">%1$d new</string>
+    <string name="traffic_watch_add">Watch %1$s</string>
+    <string name="traffic_watch_remove">Stop watching %1$s</string>
 
-    <!-- Aircraft screen -->
+    <!-- Aircraft detail -->
     <string name="aircraft_icao">ICAO address</string>
     <string name="aircraft_callsign">Callsign</string>
     <string name="aircraft_altitude">Altitude</string>
     <string name="aircraft_heading">Heading</string>
     <string name="aircraft_speed">Airspeed</string>
+    <string name="aircraft_ground_speed">Ground speed</string>
     <string name="aircraft_vs">Vertical speed</string>
+    <string name="aircraft_track">Track</string>
     <string name="aircraft_squawk">Squawk</string>
     <string name="aircraft_ap_alt">Autopilot altitude</string>
     <string name="aircraft_qnh">QNH</string>
     <string name="aircraft_position">Position</string>
     <string name="aircraft_frames">Frames</string>
+    <string name="aircraft_unique_words">Unique words</string>
     <string name="aircraft_first_seen">First seen</string>
     <string name="aircraft_last_seen">Last seen</string>
     <string name="aircraft_message_types">Message types</string>
     <string name="aircraft_altitude_trail">Altitude trail</string>
     <string name="aircraft_frames_recent">Recent frames</string>
-    <string name="aircraft_no_callsign">callsign not captured</string>
+    <string name="aircraft_no_callsign">Callsign not captured yet</string>
+    <string name="aircraft_no_position">No position resolved yet</string>
+    <string name="aircraft_watch">Watch</string>
+    <string name="aircraft_watching">Watching</string>
+    <string name="aircraft_share">Share</string>
+    <string name="aircraft_show_on_map">Show on map</string>
+    <string name="aircraft_details">Details</string>
+    <string name="aircraft_emergency">Emergency state</string>
+    <string name="aircraft_frames_empty">No frames stored for this aircraft yet.</string>
+    <string name="aircraft_detail_missing">This aircraft is no longer in the database.</string>
+    <string name="aircraft_altitude_chart_hint">Drag the chart to inspect values</string>
 
-    <!-- Status screen -->
-    <string name="status_title">Receiver health</string>
+    <!-- Map screen -->
+    <string name="map_title">Map</string>
+    <string name="map_empty">No positions yet.\nAircraft appear here once a CPR position pair resolves.</string>
+    <string name="map_trail">Trail</string>
+    <string name="map_my_position">My location</string>
+    <string name="map_follow_selected">Follow selected</string>
+
+    <!-- Stats screen -->
+    <string name="stats_title">Stats</string>
+    <string name="stats_messages">Messages</string>
+    <string name="stats_aircraft">Aircraft</string>
+    <string name="stats_noise">Noise records</string>
+    <string name="stats_session_packets">Packet records this session</string>
+    <string name="stats_per_hour">Messages per hour</string>
+    <string name="stats_by_type">By message type</string>
+    <string name="stats_top_aircraft">Most active aircraft</string>
+    <string name="stats_receiver_health">Receiver health</string>
+    <string name="stats_empty">No statistics yet.\nConnect to the receiver and let it catch something.</string>
+    <string name="stats_type_tc">TC %1$d</string>
+    <string name="stats_last_dump">Last journal dump</string>
+
+    <!-- Receiver health (status screen content, now inside Stats) -->
     <string name="status_boot_id">Boot id</string>
     <string name="status_polls">Radio polls</string>
     <string name="status_bursts">Bursts</string>
@@ -61,12 +96,62 @@
     <string name="status_retries">Restarts</string>
     <string name="status_rearm">Rearm max, µs</string>
     <string name="status_decoder_ram">Decoder RAM</string>
-    <string name="status_session">This session</string>
-    <string name="status_packets">Packet records</string>
-    <string name="status_noise">Noise records</string>
-    <string name="status_aircraft">Aircraft</string>
-    <string name="status_last_dump">Last dump</string>
-    <string name="status_no_data">No status received yet. Pull refresh after connecting.</string>
+    <string name="status_no_data">No status received yet.</string>
+    <string name="status_connected">Connected</string>
+    <string name="status_connecting">Connecting…</string>
+    <string name="status_disconnected">Not connected</string>
+    <string name="status_failed">Connection failed: %1$s</string>
+    <string name="status_reconnecting">Reconnecting… attempt %1$d</string>
+
+    <!-- Settings: connection -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_receiver">Receiver</string>
+    <string name="connection_host">Receiver address</string>
+    <string name="connection_port">Port</string>
+    <string name="connection_auto">Connect on startup</string>
+    <string name="connection_connect">Connect</string>
+    <string name="connection_disconnect">Disconnect</string>
+    <string name="connection_hint">At home the board answers on the home network. In the field, join its Wi-Fi access point first.</string>
+    <string name="connection_permission_needed">Android 17+ blocks local network access until it is allowed. Without it the receiver is unreachable.</string>
+    <string name="connection_permission_button">Allow local network</string>
+    <string name="connection_host_saved">Address saved</string>
+    <string name="connection_invalid_port">Enter a port between 1 and 65535</string>
+
+    <!-- Settings: notifications -->
+    <string name="settings_notifications">Notifications</string>
+    <string name="notify_master">Watched flight alerts</string>
+    <string name="notify_detection">Flight detected after absence</string>
+    <string name="notify_altitude">Altitude change of 2,000 ft or more</string>
+    <string name="notify_permission_needed">Notifications are blocked. Allow them in system settings to get alerts.</string>
+    <string name="notify_permission_button">Allow notifications</string>
+    <string name="notify_watchlist_empty">No watched flights yet.\nStar an aircraft in Traffic to watch it.</string>
+
+    <!-- Settings: appearance -->
+    <string name="settings_appearance">Appearance</string>
+    <string name="appearance_theme">Theme</string>
+    <string name="appearance_system">System</string>
+    <string name="appearance_light">Light</string>
+    <string name="appearance_dark">Dark</string>
+    <string name="appearance_black">Black (OLED)</string>
+    <string name="appearance_material_you">Material You colors</string>
+
+    <!-- Settings: data -->
+    <string name="settings_data">Data</string>
+    <string name="data_export">Export dump as JSON</string>
+    <string name="data_export_hint">Aircraft, frames, positions and your watchlist, as one JSON file.</string>
+    <string name="data_clear">Clear traffic</string>
+    <string name="data_clear_hint">Removes stored aircraft and frames. Your watchlist stays; the receiver refills the database on the next dump.</string>
+    <string name="data_clear_confirm_title">Clear all traffic?</string>
+    <string name="data_clear_confirm">Clear</string>
+    <string name="data_clear_cancel">Cancel</string>
+    <string name="data_export_done">Dump exported</string>
+    <string name="data_export_failed">Export failed: %1$s</string>
+    <string name="data_cleared">Traffic cleared</string>
+
+    <!-- Settings: about -->
+    <string name="settings_about">About</string>
+    <string name="about_version">Version</string>
+    <string name="about_description">A ground station companion for the SX1262 ADS-B receiver. All data stays on your device.</string>
 
     <!-- Units and misc -->
     <string name="unit_ft">ft</string>
@@ -74,4 +159,29 @@
     <string name="unit_fpm">ft/min</string>
     <string name="unit_mbar">mbar</string>
     <string name="back">Back</string>
+    <string name="close">Close</string>
+
+    <!-- Watched-flight notifications -->
+    <string name="notify_channel_watched_name">Watched flights</string>
+    <string name="notify_channel_watched_desc">Alerts for the flights you watch</string>
+    <string name="notify_detected_title">%1$s detected</string>
+    <string name="notify_detected_body">In range of your receiver.</string>
+    <string name="notify_detected_body_alt">In range of your receiver at %1$d ft.</string>
+    <string name="notify_climbed_title">%1$s climbed to %2$d ft</string>
+    <string name="notify_descended_title">%1$s descended to %2$d ft</string>
+    <string name="notify_altitude_body">Was at %1$d ft, now at %2$d ft.</string>
+
+    <!-- Foreground service -->
+    <string name="service_channel_name">Receiver connection</string>
+    <string name="service_channel_desc">Shows that the app is listening to the receiver</string>
+    <string name="service_title">ADS-B receiver</string>
+    <string name="service_connecting">Connecting…</string>
+    <string name="service_connecting_text">Connecting to %1$s…</string>
+    <string name="service_reconnecting_text">Reconnecting… attempt %1$d</string>
+    <string name="service_listening_title">Listening for aircraft</string>
+    <string name="service_listening_text">Connected to %1$s</string>
+    <string name="service_unreachable_title">Receiver unreachable</string>
+    <string name="service_unreachable_text">%1$s — will keep retrying</string>
+    <string name="service_idle_text">Not connected</string>
+    <string name="service_stop">Stop</string>
 </resources>

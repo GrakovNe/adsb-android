@@ -1,0 +1,325 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 2,
+    "identityHash": "b4e0512c1a552d887b71efeca77e40e9",
+    "entities": [
+      {
+        "tableName": "aircraft",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`icao` TEXT NOT NULL, `callsign` TEXT, `firstSeenMs` INTEGER NOT NULL, `lastSeenMs` INTEGER NOT NULL, `lastSeenWallMs` INTEGER NOT NULL, `frameCount` INTEGER NOT NULL, `uniqueWords` INTEGER NOT NULL, `altitudeFt` INTEGER, `headingDeg` REAL, `airspeedKt` INTEGER, `speedType` TEXT, `vsFpm` INTEGER, `vsSource` TEXT, `gsKt` INTEGER, `trackDeg` REAL, `squawk` TEXT, `emergency` INTEGER, `apAltitudeFt` INTEGER, `qnhMbar` REAL, `apHeadingDeg` REAL, `boot` TEXT, `lat` REAL, `lon` REAL, `posCapturedMs` INTEGER, PRIMARY KEY(`icao`))",
+        "fields": [
+          {
+            "fieldPath": "icao",
+            "columnName": "icao",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "callsign",
+            "columnName": "callsign",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "firstSeenMs",
+            "columnName": "firstSeenMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastSeenMs",
+            "columnName": "lastSeenMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastSeenWallMs",
+            "columnName": "lastSeenWallMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "frameCount",
+            "columnName": "frameCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "uniqueWords",
+            "columnName": "uniqueWords",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "altitudeFt",
+            "columnName": "altitudeFt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "headingDeg",
+            "columnName": "headingDeg",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "airspeedKt",
+            "columnName": "airspeedKt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "speedType",
+            "columnName": "speedType",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "vsFpm",
+            "columnName": "vsFpm",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "vsSource",
+            "columnName": "vsSource",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "gsKt",
+            "columnName": "gsKt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "trackDeg",
+            "columnName": "trackDeg",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "squawk",
+            "columnName": "squawk",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "emergency",
+            "columnName": "emergency",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "apAltitudeFt",
+            "columnName": "apAltitudeFt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "qnhMbar",
+            "columnName": "qnhMbar",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "apHeadingDeg",
+            "columnName": "apHeadingDeg",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "boot",
+            "columnName": "boot",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "lat",
+            "columnName": "lat",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "lon",
+            "columnName": "lon",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "posCapturedMs",
+            "columnName": "posCapturedMs",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "icao"
+          ]
+        }
+      },
+      {
+        "tableName": "frames",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `icao` TEXT NOT NULL, `boot` TEXT NOT NULL, `block` INTEGER NOT NULL, `capturedMs` INTEGER NOT NULL, `wallMs` INTEGER NOT NULL, `typeCode` INTEGER NOT NULL, `word` TEXT NOT NULL, `summary` TEXT NOT NULL, `altitudeFt` INTEGER, `gsKt` INTEGER, `vsFpm` INTEGER)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "icao",
+            "columnName": "icao",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "boot",
+            "columnName": "boot",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "block",
+            "columnName": "block",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "capturedMs",
+            "columnName": "capturedMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "wallMs",
+            "columnName": "wallMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "typeCode",
+            "columnName": "typeCode",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "word",
+            "columnName": "word",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "summary",
+            "columnName": "summary",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "altitudeFt",
+            "columnName": "altitudeFt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "gsKt",
+            "columnName": "gsKt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "vsFpm",
+            "columnName": "vsFpm",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_frames_boot_block",
+            "unique": true,
+            "columnNames": [
+              "boot",
+              "block"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_frames_boot_block` ON `${TABLE_NAME}` (`boot`, `block`)"
+          },
+          {
+            "name": "index_frames_icao",
+            "unique": false,
+            "columnNames": [
+              "icao"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_frames_icao` ON `${TABLE_NAME}` (`icao`)"
+          }
+        ]
+      },
+      {
+        "tableName": "positions",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`icao` TEXT NOT NULL, `capturedMs` INTEGER NOT NULL, `wallMs` INTEGER NOT NULL, `lat` REAL NOT NULL, `lon` REAL NOT NULL, PRIMARY KEY(`icao`, `capturedMs`))",
+        "fields": [
+          {
+            "fieldPath": "icao",
+            "columnName": "icao",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "capturedMs",
+            "columnName": "capturedMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "wallMs",
+            "columnName": "wallMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lat",
+            "columnName": "lat",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lon",
+            "columnName": "lon",
+            "affinity": "REAL",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "icao",
+            "capturedMs"
+          ]
+        }
+      },
+      {
+        "tableName": "subscriptions",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`icao` TEXT NOT NULL, `callsign` TEXT, `addedAtWallMs` INTEGER NOT NULL, PRIMARY KEY(`icao`))",
+        "fields": [
+          {
+            "fieldPath": "icao",
+            "columnName": "icao",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "callsign",
+            "columnName": "callsign",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "addedAtWallMs",
+            "columnName": "addedAtWallMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "icao"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'b4e0512c1a552d887b71efeca77e40e9')"
+    ]
+  }
+}

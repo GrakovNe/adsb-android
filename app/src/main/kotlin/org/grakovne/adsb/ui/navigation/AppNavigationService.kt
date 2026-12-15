@@ -19,8 +19,8 @@ class AppNavigationService(
     }
   }
 
-  fun showStatus() {
-    host.navigate(ROUTE_STATUS) {
+  fun showMap(icao: String? = null) {
+    host.navigate(mapRoute(icao)) {
       val startId = host.graph.findStartDestination().id
       popUpTo(startId) { saveState = true }
       launchSingleTop = true
@@ -28,8 +28,17 @@ class AppNavigationService(
     }
   }
 
-  fun showConnection() {
-    host.navigate(ROUTE_CONNECTION) {
+  fun showStats() {
+    host.navigate(ROUTE_STATS) {
+      val startId = host.graph.findStartDestination().id
+      popUpTo(startId) { saveState = true }
+      launchSingleTop = true
+      restoreState = true
+    }
+  }
+
+  fun showSettings() {
+    host.navigate(ROUTE_SETTINGS) {
       val startId = host.graph.findStartDestination().id
       popUpTo(startId) { saveState = true }
       launchSingleTop = true
@@ -41,11 +50,12 @@ class AppNavigationService(
     host.navigate(aircraftRoute(icao)) { launchSingleTop = true }
   }
 
-  /** Bottom-bar tap: switch between the three top-level tabs. */
+  /** Bottom-bar tap: switch between the four top-level tabs. */
   fun showTab(route: String) {
     when (route) {
-      ROUTE_STATUS -> showStatus()
-      ROUTE_CONNECTION -> showConnection()
+      ROUTE_MAP -> showMap()
+      ROUTE_STATS -> showStats()
+      ROUTE_SETTINGS -> showSettings()
       else -> showTraffic()
     }
   }

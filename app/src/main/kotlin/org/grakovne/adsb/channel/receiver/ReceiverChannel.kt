@@ -264,10 +264,6 @@ class ReceiverChannel
         return
       }
       when (event) {
-        is SxEvent.Observation -> {
-          noteBoot(event.record.boot)
-        }
-
         is SxEvent.Status -> {
           noteBoot(event.status.bootId)
           _lastStatus.value = event.status
@@ -281,10 +277,6 @@ class ReceiverChannel
           noteBoot(event.ready.bootId)
         }
 
-        is SxEvent.Df11 -> {
-          noteBoot(event.df11.bootId)
-        }
-
         is SxEvent.DumpEnd -> {
           _stats.update { it.copy(dumps = it.dumps + 1, lastDumpAtMs = receivedAt) }
         }
@@ -296,7 +288,12 @@ class ReceiverChannel
       _events.tryEmit(event)
     }
 
-    /** A boot id the app has not seen before means the board restarted: backfill it. */
+    /**
+     * A boot id the app has not seen before means the board restarted: backfill it.
+     * Only authoritative signals feed this — Ready, Status, Clock. Journal records
+     * carry the boot they were captured in, which may be an older one; treating
+     * those as reboots would replay the journal in a loop.
+     */
     private fun noteBoot(bootId: String?) {
       if (bootId.isNullOrEmpty()) return
       val previous = lastBootId

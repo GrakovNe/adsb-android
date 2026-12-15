@@ -40,6 +40,8 @@ class TrafficStoreImpl
       var qnh: Double? = null
       var apHeading: Double? = null
       var position: LatLon? = null
+      var boot: String? = null
+      var lastSeenWallMs = 0L
       val tcCounts = HashMap<Long, Int>()
       val recentFrames = ArrayDeque<FrameView>()
 
@@ -94,6 +96,7 @@ class TrafficStoreImpl
       val ac = aircraftByIcao.getOrPut(frame.icao) { MutableAircraft(frame.icao) }
       if (ac.firstSeenMs == 0L) ac.firstSeenMs = capturedAt
       ac.lastSeenMs = maxOf(ac.lastSeenMs, capturedAt)
+      record.boot?.let { ac.boot = it }
       ac.frameCount++
       ac.uniqueWords.add(word.lowercase())
       ac.tcCounts[frame.typeCode] = (ac.tcCounts[frame.typeCode] ?: 0) + 1
@@ -182,14 +185,18 @@ class TrafficStoreImpl
       knownWords: Map<String, Set<String>>,
     ) {
       for (ac in restored) {
-        val existing = aircraftByIcao[ac.icao]
-        if (existing != null && existing.lastSeenMs >= ac.lastSeenMs) continue
+        // The ingest collector waits for startup, so anything the fold already
+        // knows is live state and always wins over the stored row.
+        if (aircraftByIcao.containsKey(ac.icao)) continue
         val m =
           MutableAircraft(ac.icao).apply {
             callsign = ac.callsign
             firstSeenMs = ac.firstSeenMs
             lastSeenMs = ac.lastSeenMs
+            lastSeenWallMs = ac.lastSeenWallMs
+            boot = ac.boot
             frameCount = ac.frameCount
+            ac.altitudes.forEach { altitudes.add(it) }
             heading = ac.heading
             airspeed = ac.airspeed
             speedType = ac.speedType
@@ -260,6 +267,8 @@ class TrafficStoreImpl
         qnh = qnh,
         apHeading = apHeading,
         position = position,
+        boot = boot,
+        lastSeenWallMs = lastSeenWallMs,
         tcCounts = tcCounts.toMap(),
         recentFrames = recentFrames.toList(),
       )

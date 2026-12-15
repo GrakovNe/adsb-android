@@ -19,11 +19,14 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.grakovne.adsb.BuildConfig
 import org.grakovne.adsb.adsb.Df17
 import org.grakovne.adsb.channel.receiver.SxEvent
 import org.grakovne.adsb.channel.receiver.SxLogRecord
 import org.grakovne.adsb.common.AppScope
 import org.grakovne.adsb.common.RunningComponent
+import org.grakovne.adsb.export.DumpBuilder
+import org.grakovne.adsb.export.DumpInput
 import org.grakovne.adsb.persistence.AdsbDatabase
 import org.grakovne.adsb.persistence.dao.AircraftDao
 import org.grakovne.adsb.persistence.dao.FrameDao
@@ -66,7 +69,20 @@ data class StatsSnapshot(
   val sessionPackets: Int,
   val sessionNoise: Int,
   val lastDumpAtMs: Long?,
-)
+) {
+  companion object {
+    fun empty() =
+      StatsSnapshot(
+        totals = FrameTotals(0, 0),
+        hourBuckets = emptyList(),
+        typeMix = emptyList(),
+        topAircraft = emptyList(),
+        sessionPackets = 0,
+        sessionNoise = 0,
+        lastDumpAtMs = null,
+      )
+  }
+}
 
 /** Raw material for the JSON dump export. */
 data class ExportData(
@@ -94,9 +110,11 @@ private class PersistItem(
  *   source of truth, so a lost persist batch is healed by the next dump backfill.
  * - Dedupe is the frames table's `(boot, block)` unique key, checked before the fold
  *   sees a record; the fold's in-memory hash set is only a same-session fast path.
- * - Wall-clock estimates live in [wallByIcao], refreshed on every anchored record;
- *   the list sorts by them so aircraft from different receiver boots interleave by
- *   real time, not by two unrelated monotonic clocks.
+ * - Wall-clock estimates come from the (boardNow, wallMs) anchor: current-boot
+ *   captures map onto the phone clock through it; older boots have no shared epoch
+ *   and are flagged stale instead of being given a fabricated time. The list sorts
+ *   by the estimate so aircraft from different receiver boots interleave by real
+ *   time, not by two unrelated monotonic clocks.
  */
 @Singleton
 class TrafficRepository
@@ -116,7 +134,12 @@ class TrafficRepository
     private val persistQueue = Channel<PersistItem>(PERSIST_QUEUE_CAPACITY)
 
     private val latestBoardNow = MutableStateFlow<Long?>(null)
-    private val wallByIcao = MutableStateFlow<Map<String, Long>>(emptyMap())
+
+    /** The boot id the board announces for itself right now (Ready/Status/Clock). */
+    private val currentBoot = MutableStateFlow<String?>(null)
+
+    /** Last (boardNow, wallMs) anchor pair, once the phone clock met the board clock. */
+    private val anchor = MutableStateFlow<Pair<Long, Long>?>(null)
     private var dumpMaxCaptureMs = 0L
 
     private val _watchHits = MutableSharedFlow<WatchHit>(extraBufferCapacity = 32)
@@ -135,15 +158,31 @@ class TrafficRepository
 
     /** The traffic list: fold state plus watch flags, sorted by estimated wall time. */
     val traffic: StateFlow<TrafficSnapshot> =
-      combine(fold.snapshot, latestBoardNow, watchedIcaos, wallByIcao) { snap, boardNow, watched, walls ->
+      combine(fold.snapshot, latestBoardNow, watchedIcaos, currentBoot, anchor) {
+        snap,
+        boardNow,
+        watched,
+        boot,
+        anchorPair,
+        ->
         snap.copy(
           boardNowMs = boardNow ?: snap.boardNowMs,
           aircraft =
             snap.aircraft
               .map { ac ->
+                val stale = ac.boot != null && boot != null && ac.boot != boot
+                // Current-boot captures map onto the phone clock through the anchor;
+                // older boots have no shared epoch, so they keep only a stored wall.
+                val computedWall =
+                  if (!stale && anchorPair != null && ac.lastSeenMs > 0) {
+                    anchorPair.second - (anchorPair.first - ac.lastSeenMs)
+                  } else {
+                    0L
+                  }
                 ac.copy(
                   watched = ac.icao in watched,
-                  lastSeenWallMs = walls[ac.icao] ?: ac.lastSeenWallMs,
+                  lastSeenWallMs = wallOf(ac, anchorPair),
+                  sessionStale = stale && wallOf(ac, anchorPair) == 0L,
                 )
               }.sortedWith(
                 compareByDescending<Aircraft> { it.lastSeenWallMs }
@@ -151,6 +190,21 @@ class TrafficRepository
               ),
         )
       }.stateIn(scope, SharingStarted.Eagerly, fold.snapshot.value)
+
+    private fun wallOf(
+      ac: Aircraft,
+      anchorPair: Pair<Long, Long>?,
+    ): Long {
+      val stale = ac.boot != null && currentBoot.value != null && ac.boot != currentBoot.value
+      if (stale) return ac.lastSeenWallMs
+      val computed =
+        if (anchorPair != null && ac.lastSeenMs > 0) {
+          anchorPair.second - (anchorPair.first - ac.lastSeenMs)
+        } else {
+          0L
+        }
+      return maxOf(ac.lastSeenWallMs, computed)
+    }
 
     private var startupJob: Job? = null
     private var persistJob: Job? = null
@@ -191,8 +245,18 @@ class TrafficRepository
         }
 
         is SxEvent.Clock -> {
+          currentBoot.value = event.clock.bootId
           clock.note(event.clock.nowMs, event.clock.receivedAtMs)
+          anchor.value = event.clock.nowMs to event.clock.receivedAtMs
           latestBoardNow.value = event.clock.nowMs
+        }
+
+        is SxEvent.Ready -> {
+          currentBoot.value = event.ready.bootId
+        }
+
+        is SxEvent.Status -> {
+          currentBoot.value = event.status.bootId
         }
 
         is SxEvent.DumpEnd -> {
@@ -210,6 +274,7 @@ class TrafficRepository
       val record = event.record
       event.boardNowMs?.let {
         clock.note(it, event.receivedAtMs)
+        anchor.value = it to event.receivedAtMs
         latestBoardNow.value = it
       }
       val captured = record.captureMsValue
@@ -241,7 +306,6 @@ class TrafficRepository
       val frame = Df17.decode(word) ?: return
       val ac = fold.aircraft(frame.icao) ?: return
       val wall = clock.wallFor(captured) ?: 0L
-      if (wall > 0) wallByIcao.update { it + (frame.icao to wall) }
 
       persistQueue.trySend(
         PersistItem(
@@ -281,6 +345,7 @@ class TrafficRepository
     private fun anchorFromDump() {
       if (clock.isAnchored || dumpMaxCaptureMs <= 0) return
       clock.note(dumpMaxCaptureMs, System.currentTimeMillis())
+      anchor.value = dumpMaxCaptureMs to System.currentTimeMillis()
       latestBoardNow.value = dumpMaxCaptureMs
     }
 
@@ -366,6 +431,65 @@ class TrafficRepository
         )
       }
 
+    fun observePositionTrail(
+      icao: String,
+      limit: Int = 300,
+    ): Flow<List<PositionEntity>> = positionDao.observeTrail(icao, limit)
+
+    /** Full JSON dump of everything stored; receiver context comes from the caller. */
+    suspend fun buildDumpJson(
+      receiverHost: String?,
+      receiverPort: Int?,
+      receiverBootId: String?,
+      receiverStatus: Map<String, String>?,
+    ): String {
+      val data = collectExportData()
+      val snap = fold.snapshot.value
+      return DumpBuilder.build(
+        DumpInput(
+          appVersion = BuildConfig.VERSION_NAME,
+          exportedAtMs = System.currentTimeMillis(),
+          sessionPackets = snap.packetRecords,
+          sessionNoise = snap.noiseRecords,
+          lastDumpAtMs = snap.lastDumpAtMs,
+          receiverHost = receiverHost,
+          receiverPort = receiverPort,
+          receiverBootId = receiverBootId,
+          receiverStatus = receiverStatus,
+          aircraft = data.aircraft,
+          frames = data.frames,
+          positions = data.positions,
+          subscriptions = data.subscriptions,
+          watchedIcaos = subscriptionDao.getAll().map { it.icao }.toSet(),
+        ),
+      )
+    }
+
+    /** One aircraft's JSON slice for the share sheet, or null when unknown. */
+    suspend fun buildAircraftExport(icao: String): String? {
+      val data = collectExportData()
+      val snap = fold.snapshot.value
+      return DumpBuilder.buildAircraft(
+        DumpInput(
+          appVersion = BuildConfig.VERSION_NAME,
+          exportedAtMs = System.currentTimeMillis(),
+          sessionPackets = snap.packetRecords,
+          sessionNoise = snap.noiseRecords,
+          lastDumpAtMs = snap.lastDumpAtMs,
+          receiverHost = null,
+          receiverPort = null,
+          receiverBootId = null,
+          receiverStatus = null,
+          aircraft = data.aircraft,
+          frames = data.frames,
+          positions = data.positions,
+          subscriptions = data.subscriptions,
+          watchedIcaos = subscriptionDao.getAll().map { it.icao }.toSet(),
+        ),
+        icao,
+      )
+    }
+
     /** Wipes observed traffic; the watchlist survives and the board journal refills. */
     suspend fun clearTraffic() {
       while (persistQueue.tryReceive().isSuccess) {
@@ -377,7 +501,6 @@ class TrafficRepository
         aircraftDao.deleteAll()
       }
       fold.reset()
-      wallByIcao.value = emptyMap()
       dumpMaxCaptureMs = 0
     }
 
@@ -388,7 +511,6 @@ class TrafficRepository
       if (rows.isEmpty()) return
       val knownWords = frameDao.icaoWordPairs().groupBy({ it.icao }, { it.word }).mapValues { it.value.toSet() }
       fold.seed(rows.map { it.toDomain() }, knownWords)
-      wallByIcao.value = rows.mapNotNull { row -> row.icao.takeIf { row.lastSeenWallMs > 0 }?.let { it to row.lastSeenWallMs } }.toMap()
     }
 
     private suspend fun prune() {
@@ -442,6 +564,7 @@ class TrafficRepository
         apAltitudeFt = aircraft.apAltitude,
         qnhMbar = aircraft.qnh,
         apHeadingDeg = aircraft.apHeading,
+        boot = aircraft.boot,
         lat = aircraft.position?.lat,
         lon = aircraft.position?.lon,
         posCapturedMs = aircraft.position?.capturedAtMs,
@@ -474,6 +597,8 @@ class TrafficRepository
         position =
           lat
             ?.let { la -> lon?.let { lo -> LatLon(la, lo, posCapturedMs ?: 0L) } },
+        boot = boot,
+        lastSeenWallMs = lastSeenWallMs,
       )
 
     private companion object {

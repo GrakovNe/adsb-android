@@ -1,5 +1,6 @@
 package org.grakovne.adsb.ui.activity
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -17,11 +18,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.compose.rememberNavController
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import org.grakovne.adsb.channel.receiver.ReceiverChannel
 import org.grakovne.adsb.channel.receiver.ReceiverPreferences
 import org.grakovne.adsb.common.LocalNetworkAccess
 import org.grakovne.adsb.ui.navigation.AppNavHost
 import org.grakovne.adsb.ui.navigation.AppNavigationService
+import org.grakovne.adsb.ui.navigation.aircraftRoute
 import org.grakovne.adsb.ui.theme.PocketAdsbTheme
 import javax.inject.Inject
 
@@ -31,9 +35,14 @@ class AppActivity : ComponentActivity() {
 
   @Inject lateinit var preferences: ReceiverPreferences
 
+  /** ICAOs requested through notification taps, consumed by the nav host. */
+  val pendingAircraft = MutableStateFlow<String?>(null)
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
+    savedInstanceState?.getString(EXTRA_ICAO)?.let { pendingAircraft.value = it }
+    intent?.getStringExtra(EXTRA_ICAO)?.let { pendingAircraft.value = it }
 
     setContent {
       val colorScheme by
@@ -51,9 +60,24 @@ class AppActivity : ComponentActivity() {
             navigationService = navigationService,
           )
           RequestLocalNetworkAndConnect(channel)
+          NavigateToPendingAircraft(navController, pendingAircraft)
         }
       }
     }
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    intent.getStringExtra(EXTRA_ICAO)?.let { pendingAircraft.value = it }
+  }
+
+  override fun onSaveInstanceState(outState: Bundle) {
+    super.onSaveInstanceState(outState)
+    pendingAircraft.value?.let { outState.putString(EXTRA_ICAO, it) }
+  }
+
+  companion object {
+    const val EXTRA_ICAO = "extra_icao"
   }
 }
 
@@ -76,5 +100,21 @@ private fun RequestLocalNetworkAndConnect(channel: ReceiverChannel) {
     } else {
       launcher.launch(LocalNetworkAccess.permission)
     }
+  }
+}
+
+/** A watched-flight notification tap lands here: jump to that aircraft's detail. */
+@Composable
+private fun NavigateToPendingAircraft(
+  navController: androidx.navigation.NavHostController,
+  pending: MutableStateFlow<String?>,
+) {
+  LaunchedEffect(Unit) {
+    pending
+      .filterNotNull()
+      .collect { icao ->
+        navController.navigate(aircraftRoute(icao)) { launchSingleTop = true }
+        pending.value = null
+      }
   }
 }

@@ -2,6 +2,8 @@ package org.grakovne.adsb.persistence
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import org.grakovne.adsb.persistence.dao.AircraftDao
 import org.grakovne.adsb.persistence.dao.FrameDao
 import org.grakovne.adsb.persistence.dao.PositionDao
@@ -18,7 +20,7 @@ import org.grakovne.adsb.persistence.entity.SubscriptionEntity
     PositionEntity::class,
     SubscriptionEntity::class,
   ],
-  version = 1,
+  version = 2,
   exportSchema = true,
 )
 abstract class AdsbDatabase : RoomDatabase() {
@@ -32,5 +34,13 @@ abstract class AdsbDatabase : RoomDatabase() {
 
   companion object {
     const val NAME = "adsb.db"
+
+    /** v2 added the per-aircraft receiver boot id; older rows simply have none. */
+    val MIGRATION_1_2 =
+      object : Migration(1, 2) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+          db.execSQL("ALTER TABLE aircraft ADD COLUMN boot TEXT")
+        }
+      }
   }
 }

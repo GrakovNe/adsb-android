@@ -112,7 +112,8 @@ class AdsbDatabaseDaoTest {
     runBlocking {
       val frames = db.frameDao()
       val hour = 3_600_000L
-      val base = 1_700_000_000_000L
+      // Hour-aligned base (472222 * 3_600_000) so bucket math is exact.
+      val base = 1_699_999_200_000L
       frames.insertAll(
         listOf(
           frame(block = 1, capturedMs = 1, wallMs = base, typeCode = 11),

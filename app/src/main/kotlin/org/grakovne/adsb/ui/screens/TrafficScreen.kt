@@ -10,34 +10,49 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.grakovne.adsb.R
 import org.grakovne.adsb.channel.receiver.ConnectionState
 import org.grakovne.adsb.ui.TimeAgo
 import org.grakovne.adsb.ui.components.AircraftCard
+import org.grakovne.adsb.ui.components.ConnectionChip
 import org.grakovne.adsb.viewmodel.TrafficViewModel
 
-/** The main list: every aircraft the receiver has caught, newest first. */
+/** The main list: search, watch filter, pull-to-refresh, every aircraft newest first. */
 @Composable
 fun TrafficScreen(
   viewModel: TrafficViewModel,
   onAircraftClick: (String) -> Unit,
 ) {
+  val aircraft by viewModel.visibleAircraft.collectAsState()
   val snapshot by viewModel.snapshot.collectAsState()
   val connectionState by viewModel.connectionState.collectAsState()
-  val context = LocalContext.current
+  val query by viewModel.query.collectAsState()
+  val watchedOnly by viewModel.watchedOnly.collectAsState()
+  val refreshing by viewModel.refreshing.collectAsState()
+  val context = androidx.compose.ui.platform.LocalContext.current
 
-  Column(modifier = Modifier.fillMaxSize()) {
+  Column(modifier = Modifier.fillMaxSize().testTag("trafficScreen")) {
     Row(
       modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
       horizontalArrangement = Arrangement.SpaceBetween,
@@ -47,45 +62,84 @@ fun TrafficScreen(
         text = stringResource(R.string.traffic_title),
         style = MaterialTheme.typography.headlineSmall,
       )
-      if (snapshot.newSinceLastDump > 0) {
-        Text(
-          text = stringResource(R.string.traffic_new, snapshot.newSinceLastDump),
-          style = MaterialTheme.typography.labelMedium,
-          color = MaterialTheme.colorScheme.primary,
-        )
+      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (snapshot.newSinceLastDump > 0) {
+          Text(
+            text = stringResource(R.string.traffic_new, snapshot.newSinceLastDump),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary,
+          )
+        }
+        ConnectionChip(connectionState)
       }
     }
 
-    if (snapshot.aircraft.isEmpty()) {
-      Box(modifier = Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-        Text(
-          text =
-            stringResource(
-              if (connectionState is ConnectionState.Connected) {
-                R.string.traffic_empty_connected
-              } else {
-                R.string.traffic_empty
-              },
-            ),
-          style = MaterialTheme.typography.bodyMedium,
-          textAlign = TextAlign.Center,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-      }
-      return@Column
-    }
+    OutlinedTextField(
+      value = query,
+      onValueChange = viewModel::setQuery,
+      label = { Text(stringResource(R.string.traffic_search_hint)) },
+      singleLine = true,
+      keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+      leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+      trailingIcon = {
+        if (query.isNotEmpty()) {
+          IconButton(onClick = { viewModel.setQuery("") }) {
+            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.traffic_search_clear))
+          }
+        }
+      },
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("searchField"),
+    )
 
-    LazyColumn(
-      modifier = Modifier.fillMaxSize(),
-      contentPadding = PaddingValues(16.dp),
-      verticalArrangement = Arrangement.spacedBy(12.dp),
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-      items(snapshot.aircraft, key = { it.icao }) { aircraft ->
-        AircraftCard(
-          aircraft = aircraft,
-          ageText = TimeAgo.format(context, aircraft.lastSeenMs, nowMs = snapshot.boardNowMs),
-          onClick = { onAircraftClick(aircraft.icao) },
-        )
+      FilterChip(
+        selected = watchedOnly,
+        onClick = { viewModel.setWatchedOnly(!watchedOnly) },
+        label = { Text(stringResource(R.string.traffic_watched_only)) },
+        modifier = Modifier.testTag("watchedOnlyChip"),
+      )
+    }
+
+    PullToRefreshBox(
+      isRefreshing = refreshing,
+      onRefresh = viewModel::refresh,
+      modifier = Modifier.fillMaxSize().testTag("pullRefresh"),
+    ) {
+      if (aircraft.isEmpty()) {
+        Box(modifier = Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+          Text(
+            text =
+              stringResource(
+                when {
+                  query.isNotBlank() -> R.string.traffic_empty_search
+                  watchedOnly -> R.string.traffic_empty_watched
+                  connectionState is ConnectionState.Connected -> R.string.traffic_empty_connected
+                  else -> R.string.traffic_empty
+                },
+              ),
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+      } else {
+        LazyColumn(
+          modifier = Modifier.fillMaxSize(),
+          contentPadding = PaddingValues(16.dp),
+          verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+          items(aircraft, key = { it.icao }) { ac ->
+            AircraftCard(
+              aircraft = ac,
+              ageText = TimeAgo.formatAircraft(context, ac, snapshot.boardNowMs),
+              onClick = { onAircraftClick(ac.icao) },
+              onWatchClick = { viewModel.toggleWatch(ac.icao, ac.callsign, ac.watched) },
+            )
+          }
+        }
       }
     }
   }

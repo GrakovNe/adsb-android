@@ -49,6 +49,25 @@ class TrafficStoreSeedTest {
   }
 
   @Test
+  fun `seed restores the altitude trail`() {
+    val store = TrafficStoreImpl()
+    val withAltitude =
+      Aircraft(
+        icao = "ABC123",
+        firstSeenMs = 4000,
+        lastSeenMs = 5000,
+        frameCount = 2,
+        uniqueWords = 2,
+        altitudes = listOf(AltPoint(4000, 9000, 11), AltPoint(5000, 9500, 11)),
+      )
+    store.seed(listOf(withAltitude))
+
+    val ac = store.aircraft("ABC123")!!
+    assertEquals(2, ac.altitudes.size)
+    assertEquals(9500L, ac.altitudes.last().ft)
+  }
+
+  @Test
   fun `seed never overwrites newer live state`() {
     val store = TrafficStoreImpl()
     // Live ingest first (this boot), then a seed carrying an older row.

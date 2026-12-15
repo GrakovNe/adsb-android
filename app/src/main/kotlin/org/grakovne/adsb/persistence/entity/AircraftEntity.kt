@@ -33,6 +33,8 @@ data class AircraftEntity(
   val apAltitudeFt: Long? = null,
   val qnhMbar: Double? = null,
   val apHeadingDeg: Double? = null,
+  /** The receiver boot that produced the newest frame; null for legacy rows. */
+  val boot: String? = null,
   val lat: Double? = null,
   val lon: Double? = null,
   val posCapturedMs: Long? = null,

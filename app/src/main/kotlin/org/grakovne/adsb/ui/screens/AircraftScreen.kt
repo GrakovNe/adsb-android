@@ -10,76 +10,131 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.IosShare
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
+import kotlinx.coroutines.launch
 import org.grakovne.adsb.R
 import org.grakovne.adsb.ui.TimeAgo
-import org.grakovne.adsb.ui.components.Sparkline
+import org.grakovne.adsb.ui.components.ChartPoint
+import org.grakovne.adsb.ui.components.InteractiveLineChart
 import org.grakovne.adsb.ui.components.StatGrid
-import org.grakovne.adsb.viewmodel.TrafficViewModel
+import org.grakovne.adsb.ui.components.TypeMixBars
+import org.grakovne.adsb.ui.components.formatClockDate
+import org.grakovne.adsb.viewmodel.AircraftDetailViewModel
+import java.io.File
 import java.util.Locale
+import kotlin.math.roundToLong
 
-/** Everything the app knows about one ICAO address, merged from all frames. */
+/** Everything stored about one ICAO address: live summary, trails, frames. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AircraftScreen(
-  icao: String,
-  viewModel: TrafficViewModel,
+  viewModel: AircraftDetailViewModel,
   onBack: () -> Unit,
+  onShowOnMap: (String) -> Unit,
 ) {
-  val snapshot by viewModel.snapshot.collectAsState()
-  val aircraft = snapshot.aircraft.firstOrNull { it.icao == icao }
+  val detail by viewModel.detail.collectAsState()
+  val traffic by viewModel.traffic.collectAsState()
   val context = LocalContext.current
+  val scope = rememberCoroutineScope()
+  val live = detail.live
+  val icao = live?.icao ?: ""
 
-  Column(modifier = Modifier.fillMaxSize()) {
-    Row(
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      IconButton(onClick = onBack) {
-        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
-      }
-      Column {
-        Text(
-          text = aircraft?.callsign ?: icao,
-          style = MaterialTheme.typography.headlineSmall,
-        )
-        if (aircraft?.callsign != null) {
-          Text(
-            text = icao,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-        }
-      }
-    }
-
-    val ac = aircraft
-    if (ac == null) {
+  Scaffold(
+    topBar = {
+      TopAppBar(
+        title = {
+          Column {
+            Text(
+              text = live?.callsign ?: icao.ifEmpty { stringResource(R.string.traffic_title) },
+              style = MaterialTheme.typography.titleLarge,
+            )
+            if (live?.callsign != null) {
+              Text(
+                text = icao,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
+          }
+        },
+        navigationIcon = {
+          IconButton(onClick = onBack) {
+            Icon(
+              Icons.AutoMirrored.Filled.ArrowBack,
+              contentDescription = stringResource(R.string.back),
+            )
+          }
+        },
+        actions = {
+          if (live != null) {
+            IconButton(
+              onClick = { shareAircraft(scope, context, { viewModel.buildShareJson() }, live.icao) },
+              modifier = Modifier.testTag("shareAircraft"),
+            ) {
+              Icon(
+                imageVector = Icons.Filled.IosShare,
+                contentDescription = stringResource(R.string.aircraft_share),
+              )
+            }
+            IconButton(
+              onClick = { viewModel.toggleWatch(!live.watched) },
+              modifier = Modifier.testTag(if (live.watched) "watchOn" else "watchOff"),
+            ) {
+              Icon(
+                imageVector = if (live.watched) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                contentDescription =
+                  stringResource(
+                    if (live.watched) R.string.aircraft_watching else R.string.aircraft_watch,
+                  ),
+              )
+            }
+          }
+        },
+      )
+    },
+    modifier = Modifier.fillMaxSize().testTag("aircraftScreen"),
+  ) { padding ->
+    if (live == null) {
       Text(
-        text = stringResource(R.string.traffic_empty),
-        modifier = Modifier.padding(16.dp),
+        text = stringResource(R.string.aircraft_detail_missing),
+        modifier = Modifier.padding(padding).padding(16.dp),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
-      return@Column
+      return@Scaffold
     }
 
     Column(
-      modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+      modifier =
+        Modifier
+          .fillMaxSize()
+          .padding(padding)
+          .verticalScroll(rememberScrollState())
+          .padding(16.dp),
       verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-      if (ac.callsign == null) {
+      if (live.callsign == null) {
         Text(
           text = stringResource(R.string.aircraft_no_callsign),
           style = MaterialTheme.typography.bodySmall,
@@ -87,14 +142,21 @@ fun AircraftScreen(
         )
       }
 
-      // Altitude trail with the current value as its headline.
+      // Altitude trail, scrubable.
       Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
           text = stringResource(R.string.aircraft_altitude_trail),
           style = MaterialTheme.typography.titleMedium,
         )
-        Sparkline(ac.altitudes)
-        ac.altitudeRange?.let { (min, max) ->
+        InteractiveLineChart(
+          points =
+            detail.altitudeTrail.map {
+              ChartPoint(xMs = if (it.wallMs > 0) it.wallMs else it.capturedMs, y = (it.altitudeFt ?: 0).toDouble())
+            },
+          formatValue = { "${it.roundToLong()} ft" },
+          formatTime = ::formatClockDate,
+        )
+        live.altitudeRange?.let { (min, max) ->
           Text(
             text = "$min…$max ${stringResource(R.string.unit_ft)}",
             style = MaterialTheme.typography.bodySmall,
@@ -106,79 +168,136 @@ fun AircraftScreen(
       StatGrid(
         tiles =
           buildList {
-            ac.heading?.let {
+            live.altitudes.lastOrNull()?.ft?.let {
+              add(stringResource(R.string.aircraft_altitude) to "$it ${stringResource(R.string.unit_ft)}")
+            }
+            live.heading?.let {
               add(stringResource(R.string.aircraft_heading) to String.format(Locale.ROOT, "%.1f°", it))
             }
-            ac.airspeed?.let {
+            live.airspeed?.let {
               add(
                 stringResource(R.string.aircraft_speed) to
-                  "$it ${ac.speedType ?: ""} ${stringResource(R.string.unit_kt)}".trim(),
+                  "$it ${live.speedType ?: ""} ${stringResource(R.string.unit_kt)}".trim(),
               )
             }
-            ac.verticalSpeed?.let {
+            live.groundSpeed?.let {
+              add(stringResource(R.string.aircraft_ground_speed) to "$it ${stringResource(R.string.unit_kt)}")
+            }
+            live.verticalSpeed?.let {
               add(
                 stringResource(R.string.aircraft_vs) to
                   String.format(Locale.ROOT, "%+d ${stringResource(R.string.unit_fpm)}", it),
               )
             }
-            ac.groundSpeed?.let {
-              add(stringResource(R.string.aircraft_speed) to "$it ${stringResource(R.string.unit_kt)} GS")
+            live.track?.let {
+              add(stringResource(R.string.aircraft_track) to String.format(Locale.ROOT, "%.1f°", it))
             }
-            ac.track?.let {
-              add("Track" to String.format(Locale.ROOT, "%.1f°", it))
-            }
-            ac.squawk?.let {
-              add(stringResource(R.string.aircraft_squawk) to it)
-            }
-            ac.apAltitude?.let {
+            live.squawk?.let { add(stringResource(R.string.aircraft_squawk) to it) }
+            live.apAltitude?.let {
               add(stringResource(R.string.aircraft_ap_alt) to "$it ${stringResource(R.string.unit_ft)}")
             }
-            ac.qnh?.let {
+            live.qnh?.let {
               add(
                 stringResource(R.string.aircraft_qnh) to
                   String.format(Locale.ROOT, "%.1f ${stringResource(R.string.unit_mbar)}", it),
               )
             }
-            ac.position?.let {
+            live.position?.let {
               add(
                 stringResource(R.string.aircraft_position) to
                   String.format(Locale.ROOT, "%.4f, %.4f", it.lat, it.lon),
               )
             }
-            add(stringResource(R.string.aircraft_frames) to "${ac.frameCount} (${ac.uniqueWords} uniq)")
+            add(stringResource(R.string.aircraft_frames) to "${live.frameCount}")
+            add(stringResource(R.string.aircraft_unique_words) to "${live.uniqueWords}")
             add(
               stringResource(R.string.aircraft_last_seen) to
-                TimeAgo.format(context, ac.lastSeenMs, nowMs = snapshot.boardNowMs),
+                TimeAgo.formatAircraft(context, live, traffic.boardNowMs),
             )
           },
       )
 
-      // Message type breakdown.
-      Text(
-        text = stringResource(R.string.aircraft_message_types),
-        style = MaterialTheme.typography.titleMedium,
-      )
-      Text(
-        text =
-          ac.tcCounts.entries
-            .sortedBy { it.key }
-            .joinToString("  ·  ") { "TC${it.key}: ${it.value}" },
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
+      if (live.position != null) {
+        androidx.compose.material3.TextButton(
+          onClick = { onShowOnMap(live.icao) },
+          modifier = Modifier.testTag("showOnMap"),
+        ) {
+          Text(stringResource(R.string.aircraft_show_on_map))
+        }
+      }
+
+      // Message type mix from the stored frames.
+      if (detail.recentFrames.isNotEmpty()) {
+        Text(
+          text = stringResource(R.string.aircraft_message_types),
+          style = MaterialTheme.typography.titleMedium,
+        )
+        TypeMixBars(
+          entries =
+            detail.recentFrames
+              .groupingBy { it.typeCode }
+              .eachCount()
+              .entries
+              .sortedBy { it.key }
+              .map { (tc, count) -> stringResource(R.string.stats_type_tc, tc) to count },
+        )
+      }
 
       // Recent frames, newest first.
       Text(
         text = stringResource(R.string.aircraft_frames_recent),
         style = MaterialTheme.typography.titleMedium,
       )
-      ac.recentFrames.forEach { frame ->
+      if (detail.recentFrames.isEmpty()) {
         Text(
-          text = "TC${frame.typeCode}  ${frame.summary}",
+          text = stringResource(R.string.aircraft_frames_empty),
           style = MaterialTheme.typography.bodySmall,
-          fontFamily = FontFamily.Monospace,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }
+      detail.recentFrames.forEach { frame ->
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Text(
+            text = frame.summary.ifBlank { "TC${frame.typeCode}" },
+            style = MaterialTheme.typography.bodySmall,
+            fontFamily = FontFamily.Monospace,
+            modifier = Modifier.weight(1f),
+          )
+          Text(
+            text =
+              if (frame.wallMs > 0) formatClockDate(frame.wallMs) else "t+${frame.capturedMs / 1000}s",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+      }
     }
+  }
+}
+
+/** Writes the aircraft's JSON to the cache and hands it to the share sheet. */
+private fun shareAircraft(
+  scope: kotlinx.coroutines.CoroutineScope,
+  context: android.content.Context,
+  json: suspend () -> String?,
+  icao: String,
+) {
+  scope.launch {
+    val content = json() ?: return@launch
+    val dir = File(context.cacheDir, "shared").apply { mkdirs() }
+    val file = File(dir, "aircraft_$icao.json")
+    file.writeText(content)
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+    val intent =
+      android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+        type = "application/json"
+        putExtra(android.content.Intent.EXTRA_STREAM, uri)
+        addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      }
+    context.startActivity(android.content.Intent.createChooser(intent, null))
   }
 }
